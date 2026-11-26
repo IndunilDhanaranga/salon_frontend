@@ -9,6 +9,12 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+declare global {
+  interface Window {
+    salonInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 export function PwaInstallBanner() {
   const promptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const installingRef = useRef(false);
@@ -26,14 +32,17 @@ export function PwaInstallBanner() {
       );
     };
     syncDisplayMode();
+    promptRef.current = window.salonInstallPrompt ?? null;
 
     const handlePrompt = (event: Event) => {
       event.preventDefault();
       promptRef.current = event as BeforeInstallPromptEvent;
+      window.salonInstallPrompt = promptRef.current;
       setError("");
     };
     const handleInstalled = () => {
       promptRef.current = null;
+      window.salonInstallPrompt = null;
       setInstalled(true);
       setError("");
     };
@@ -51,11 +60,13 @@ export function PwaInstallBanner() {
 
   async function install() {
     if (installingRef.current) return;
-    const prompt = promptRef.current;
+    const prompt = promptRef.current ?? window.salonInstallPrompt;
     if (!prompt) {
       setError(
         window.isSecureContext
-          ? "App installation is not available in this browser right now."
+          ? "onbeforeinstallprompt" in window
+            ? "Installation is not ready yet. Please try again shortly."
+            : "This browser does not support installation from this button."
           : "App installation requires a secure HTTPS connection or localhost.",
       );
       return;
@@ -63,6 +74,7 @@ export function PwaInstallBanner() {
 
     // Browser install events are single-use, including after dismissal.
     promptRef.current = null;
+    window.salonInstallPrompt = null;
     installingRef.current = true;
     setBusy(true);
     setError("");

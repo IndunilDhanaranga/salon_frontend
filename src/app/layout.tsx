@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
 import "@/styles/tour.css";
 import "@/styles/pos.css";
@@ -16,8 +17,8 @@ export const metadata: Metadata = {
     title: "Salon",
   },
   icons: {
-    icon: "/icon-192.png",
-    apple: "/icon-192.png",
+    icon: "/icon-192.png?v=2",
+    apple: "/icon-192.png?v=2",
   },
 };
 
@@ -32,7 +33,10 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <Script src="/pwa-install.js" strategy="beforeInteractive" />
+        {children}
+      </body>
     </html>
   );
 }

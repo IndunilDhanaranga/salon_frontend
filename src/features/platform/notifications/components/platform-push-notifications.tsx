@@ -15,6 +15,7 @@ import {
   Trash2,
   Sparkles,
   RefreshCw,
+  X,
 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import type { PlatformTenant } from "@/lib/types";
@@ -34,6 +35,8 @@ interface SentMessage {
   deliveredTo: number;
   audience: string;
 }
+
+type BusinessTarget = { tenantSlug: string; ownersOnly: boolean };
 
 type QuickTemplate = {
   key: string;
@@ -110,8 +113,8 @@ export function PlatformPushNotifications({
 
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
-  const [businessSlug, setBusinessSlug] = useState("");
-  const [ownersOnly, setOwnersOnly] = useState(false);
+  const [platformWide, setPlatformWide] = useState(false);
+  const [targets, setTargets] = useState<BusinessTarget[]>([]);
   const [priority, setPriority] = useState<"normal" | "urgent">("normal");
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -122,7 +125,21 @@ export function PlatformPushNotifications({
 
   const isSi = language === "si";
   const historyKey = `${SENT_HISTORY_KEY}:${senderId}`;
-  const business = businesses.find((item) => item.slug === businessSlug);
+  const businessNames = new Map(
+    businesses.map((business) => [business.slug, business.name]),
+  );
+  const availableBusinesses = businesses.filter(
+    (business) =>
+      !targets.some((target) => target.tenantSlug === business.slug),
+  );
+  const canSend =
+    !busy &&
+    !sending &&
+    !!title.trim() &&
+    !!message.trim() &&
+    (platformWide ||
+      (targets.length > 0 &&
+        targets.every((target) => businessNames.has(target.tenantSlug))));
 
   // Labels
   const L = useMemo(
@@ -131,11 +148,15 @@ export function PlatformPushNotifications({
         ? {
             pageTitle: "පුෂ් දැනුම්දීම් කේන්ද්‍රය",
             pageDesc:
-              "ව්‍යාපාරයක් තෝරා එහි සියලුම පරිශීලකයින්ට හෝ හිමිකරුට පමණක් දැනුම්දීම් යවන්න.",
+              "ව්‍යාපාර කිහිපයකට දැනුම්දීම් යවා එක් එක් ව්‍යාපාරයේ ලබන්නන් තෝරන්න.",
             composeTitle: "නව පණිවිඩයක් සකසන්න",
-            composeDesc: "ව්‍යාපාරය සහ ලබන්නන් තෝරා පණිවිඩය සකසන්න.",
-            business: "ව්‍යාපාරය",
-            selectBusiness: "ව්‍යාපාරයක් තෝරන්න",
+            composeDesc: "එක් එක් ව්‍යාපාරය එක් කර එහි ලබන්නන් තෝරන්න.",
+            sendTo: "යවන්නේ",
+            selectedBusinesses: "තෝරාගත් ව්‍යාපාර",
+            addBusiness: "ව්‍යාපාරයක් එක් කරන්න",
+            selectBusiness: "එක් කිරීමට ව්‍යාපාරයක් තෝරන්න",
+            noMoreBusinesses: "එක් කිරීමට තවත් ව්‍යාපාර නැත",
+            removeBusiness: (name: string) => `${name} ඉවත් කරන්න`,
             allDevices: "පද්ධතියේ සියලුම උපාංග",
             recipients: "ලබන්නන්",
             allUsers: "ව්‍යාපාරයේ සියලුම පරිශීලකයින්",
@@ -177,11 +198,16 @@ export function PlatformPushNotifications({
         : {
             pageTitle: "Push Notification Center",
             pageDesc:
-              "Send a push notification to a business’s users or only its owner.",
+              "Send one push notification to multiple businesses, with a recipient group for each.",
             composeTitle: "Compose New Message",
-            composeDesc: "Choose the business and recipients for your message.",
-            business: "Business",
-            selectBusiness: "Select a business",
+            composeDesc:
+              "Add each business and choose who receives the message.",
+            sendTo: "Send to",
+            selectedBusinesses: "Selected businesses",
+            addBusiness: "Add a business",
+            selectBusiness: "Select a business to add",
+            noMoreBusinesses: "No more businesses to add",
+            removeBusiness: (name: string) => `Remove ${name}`,
             allDevices: "All platform devices",
             recipients: "Recipients",
             allUsers: "All business users",
@@ -293,14 +319,7 @@ export function PlatformPushNotifications({
   };
 
   async function handleSend() {
-    if (
-      busy ||
-      sending ||
-      (!business && businessSlug !== "*") ||
-      !title.trim() ||
-      !message.trim()
-    )
-      return;
+    if (!canSend) return;
     setSending(true);
     setSuccessMsg("");
     setSendError("");
@@ -314,8 +333,7 @@ export function PlatformPushNotifications({
           message: message.trim(),
           priority,
           platformPush: true,
-          tenantSlug: business?.slug,
-          ownersOnly: !!business && ownersOnly,
+          targets: platformWide ? undefined : targets,
         }),
       });
       const result = await response.json();
@@ -326,9 +344,14 @@ export function PlatformPushNotifications({
       const historyEntry: SentMessage = {
         ...result.broadcast,
         deliveredTo: result.webPushSent,
-        audience: business
-          ? `${business.name} · ${ownersOnly ? L.ownerOnly : L.allUsers}`
-          : L.allDevices,
+        audience: platformWide
+          ? L.allDevices
+          : targets
+              .map(
+                ({ tenantSlug, ownersOnly }) =>
+                  `${businessNames.get(tenantSlug)} · ${ownersOnly ? L.ownerOnly : L.allUsers}`,
+              )
+              .join(", "),
       };
       const updated = [historyEntry, ...sentHistory].slice(0, 50);
       setSentHistory(updated);
@@ -484,46 +507,104 @@ export function PlatformPushNotifications({
           }}
         >
           <div className="push-form-field">
-            <label htmlFor="push-business">{L.business} *</label>
+            <label htmlFor="push-scope">{L.sendTo}</label>
             <select
-              id="push-business"
+              id="push-scope"
               className="push-input"
-              value={businessSlug}
-              onChange={(event) => {
-                setBusinessSlug(event.target.value);
-                setOwnersOnly(false);
-              }}
+              value={platformWide ? "platform" : "businesses"}
+              onChange={(event) =>
+                setPlatformWide(event.target.value === "platform")
+              }
               disabled={sending || busy}
-              required
             >
-              <option value="" disabled>
-                {L.selectBusiness}
-              </option>
-              {businesses.map((item) => (
-                <option key={item.id} value={item.slug}>
-                  {item.name}
-                </option>
-              ))}
-              <option value="*">{L.allDevices}</option>
+              <option value="businesses">{L.selectedBusinesses}</option>
+              <option value="platform">{L.allDevices}</option>
             </select>
           </div>
 
-          {business && (
-            <div className="push-form-field">
-              <label htmlFor="push-recipients">{L.recipients}</label>
-              <select
-                id="push-recipients"
-                className="push-input"
-                value={ownersOnly ? "owner" : "all"}
-                onChange={(event) =>
-                  setOwnersOnly(event.target.value === "owner")
-                }
-                disabled={sending || busy}
-              >
-                <option value="all">{L.allUsers}</option>
-                <option value="owner">{L.ownerOnly}</option>
-              </select>
-            </div>
+          {!platformWide && (
+            <>
+              <div className="push-form-field">
+                <label htmlFor="push-business">{L.addBusiness}</label>
+                <select
+                  id="push-business"
+                  className="push-input"
+                  value=""
+                  onChange={(event) => {
+                    const tenantSlug = event.target.value;
+                    setTargets((previous) => [
+                      ...previous,
+                      { tenantSlug, ownersOnly: false },
+                    ]);
+                  }}
+                  disabled={sending || busy || !availableBusinesses.length}
+                >
+                  <option value="" disabled>
+                    {availableBusinesses.length
+                      ? L.selectBusiness
+                      : L.noMoreBusinesses}
+                  </option>
+                  {availableBusinesses.map((business) => (
+                    <option key={business.id} value={business.slug}>
+                      {business.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {targets.length > 0 && (
+                <ul
+                  className="push-business-targets"
+                  aria-label={L.selectedBusinesses}
+                >
+                  {targets.map(({ tenantSlug, ownersOnly }) => {
+                    const name = businessNames.get(tenantSlug) ?? tenantSlug;
+                    return (
+                      <li className="push-business-target" key={tenantSlug}>
+                        <label htmlFor={`push-recipients-${tenantSlug}`}>
+                          <span className="sr-only">{L.recipients} · </span>
+                          {name}
+                        </label>
+                        <select
+                          id={`push-recipients-${tenantSlug}`}
+                          className="push-input"
+                          value={ownersOnly ? "owner" : "all"}
+                          onChange={(event) => {
+                            const ownersOnly = event.target.value === "owner";
+                            setTargets((previous) =>
+                              previous.map((target) =>
+                                target.tenantSlug === tenantSlug
+                                  ? { ...target, ownersOnly }
+                                  : target,
+                              ),
+                            );
+                          }}
+                          disabled={sending || busy}
+                        >
+                          <option value="all">{L.allUsers}</option>
+                          <option value="owner">{L.ownerOnly}</option>
+                        </select>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={L.removeBusiness(name)}
+                          disabled={sending || busy}
+                          onClick={() =>
+                            setTargets((previous) =>
+                              previous.filter(
+                                (target) => target.tenantSlug !== tenantSlug,
+                              ),
+                            )
+                          }
+                        >
+                          <X size={16} aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
 
           <div className="push-form-field">
@@ -580,13 +661,7 @@ export function PlatformPushNotifications({
             <div className="push-form-field half push-send-field">
               <button
                 type="submit"
-                disabled={
-                  busy ||
-                  sending ||
-                  (!business && businessSlug !== "*") ||
-                  !title.trim() ||
-                  !message.trim()
-                }
+                disabled={!canSend}
                 className="button primary push-send-btn"
               >
                 <Send size={15} />
@@ -751,7 +826,9 @@ export function PlatformPushNotifications({
                   </div>
                   <p>{entry.message}</p>
                   <div className="push-history-meta">
-                    <span>{entry.audience}</span>
+                    <span className="push-history-audience">
+                      {entry.audience}
+                    </span>
                     <span>
                       {L.deliveredTo} {entry.deliveredTo} {L.devices_suffix}
                     </span>

@@ -18,8 +18,37 @@ import { getBusinessPushRecipients } from "@/lib/server/notification-backend";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+type BusinessTarget = { tenantSlug: string; ownersOnly: boolean };
+
+function isTenantSlug(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
+}
+
+function isBusinessTarget(value: unknown): value is BusinessTarget {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "tenantSlug" in value &&
+    isTenantSlug(value.tenantSlug) &&
+    "ownersOnly" in value &&
+    typeof value.ownersOnly === "boolean"
+  );
+}
+
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status });
+}
+
+function publicBroadcast(
+  broadcast: ServerBroadcastMessage,
+  tenantSlug = broadcast.tenantSlug,
+) {
+  const {
+    ownerUserIds: _ownerUserIds,
+    tenantTargets: _tenantTargets,
+    ...message
+  } = broadcast;
+  return { ...message, tenantSlug };
 }
 
 export async function GET(req: NextRequest) {
@@ -38,6 +67,14 @@ export async function GET(req: NextRequest) {
       params.get("since") || undefined,
     );
     const visible = broadcasts.filter((broadcast) => {
+      if (broadcast.tenantTargets) {
+        return broadcast.tenantTargets.some(
+          (target) =>
+            target.tenantSlug === tenantSlug &&
+            (!target.ownerUserIds ||
+              target.ownerUserIds.includes(session.user.id)),
+        );
+      }
       if (broadcast.targetAudience === "platform_admin") {
         return !tenantSlug && session.user.is_platform_admin;
       }
@@ -60,8 +97,13 @@ export async function GET(req: NextRequest) {
     });
     return NextResponse.json(
       {
-        broadcasts: visible.map(
-          ({ ownerUserIds: _ownerUserIds, ...message }) => message,
+        broadcasts: visible.map((broadcast) =>
+          publicBroadcast(
+            broadcast,
+            broadcast.tenantTargets
+              ? (tenantSlug ?? undefined)
+              : broadcast.tenantSlug,
+          ),
         ),
       },
       { headers: { "Cache-Control": "no-store" } },
@@ -79,6 +121,7 @@ export async function POST(req: NextRequest) {
           type?: string;
           platformPush?: boolean;
           ownersOnly?: boolean;
+          targets?: unknown;
         })
       | null;
     if (
@@ -90,13 +133,26 @@ export async function POST(req: NextRequest) {
       return errorResponse("Title and message are required.", 400);
     }
     if (
-      (body.tenantSlug !== undefined &&
-        (typeof body.tenantSlug !== "string" ||
-          !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.tenantSlug))) ||
+      (body.tenantSlug !== undefined && !isTenantSlug(body.tenantSlug)) ||
       (body.ownersOnly !== undefined && typeof body.ownersOnly !== "boolean") ||
       (body.ownersOnly && !body.tenantSlug)
     ) {
       return errorResponse("Select a valid business and recipient group.", 400);
+    }
+    let targets: BusinessTarget[] | undefined;
+    if (body.targets !== undefined) {
+      if (
+        !Array.isArray(body.targets) ||
+        !body.targets.length ||
+        !body.targets.every(isBusinessTarget) ||
+        new Set(body.targets.map((target) => target.tenantSlug)).size !==
+          body.targets.length ||
+        body.tenantSlug !== undefined ||
+        body.ownersOnly !== undefined
+      ) {
+        return errorResponse("Select one recipient group per business.", 400);
+      }
+      targets = body.targets;
     }
 
     const session = await readNotificationSession(req);
@@ -104,6 +160,7 @@ export async function POST(req: NextRequest) {
 
     const platformPush =
       body.platformPush === true || body.type === "PLATFORM_PUSH";
+    if (targets && !platformPush) return errorResponse("Access denied.", 403);
     const platformRenewal =
       session.user.is_platform_admin &&
       body.category === "subscription" &&
@@ -115,15 +172,26 @@ export async function POST(req: NextRequest) {
     if (platformPush || platformRenewal) {
       if (platformPush && !canSendPlatformPush(session))
         return errorResponse("Access denied.", 403);
-      if (tenantSlug || platformRenewal || body.ownersOnly) {
+      if (targets || tenantSlug || platformRenewal) {
         const dashboard = await readNotificationBusinesses(req);
-        const target = tenantSlug ?? body.targetAudience;
-        const business = dashboard?.tenants.find(
-          (tenant) => tenant.slug === target || tenant.id === target,
-        );
-        if (!business)
-          return errorResponse("Business not found or unavailable.", 404);
-        tenantSlug = business.slug;
+        const businesses = dashboard?.tenants ?? [];
+        if (targets) {
+          const allowed = new Set(businesses.map((business) => business.slug));
+          if (targets.some((target) => !allowed.has(target.tenantSlug))) {
+            return errorResponse(
+              "A selected business is no longer available.",
+              404,
+            );
+          }
+        } else {
+          const target = tenantSlug ?? body.targetAudience;
+          const business = businesses.find(
+            (tenant) => tenant.slug === target || tenant.id === target,
+          );
+          if (!business)
+            return errorResponse("Business not found or unavailable.", 404);
+          tenantSlug = business.slug;
+        }
       }
     } else {
       if (body.ownersOnly) return errorResponse("Access denied.", 403);
@@ -145,12 +213,32 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const userIds = tenantSlug
-      ? await getBusinessPushRecipients(tenantSlug, body.ownersOnly === true)
-      : undefined;
-    if (body.ownersOnly && !userIds?.length) {
-      return errorResponse("This business has no owner account.", 422);
+    const selected =
+      targets ??
+      (tenantSlug
+        ? [{ tenantSlug, ownersOnly: body.ownersOnly === true }]
+        : []);
+    const resolved = await Promise.all(
+      selected.map(async (target) => ({
+        ...target,
+        userIds: await getBusinessPushRecipients(
+          target.tenantSlug,
+          target.ownersOnly,
+        ),
+      })),
+    );
+    const missingOwner = resolved.find(
+      (target) => target.ownersOnly && !target.userIds.length,
+    );
+    if (missingOwner) {
+      return errorResponse(
+        `No owner account was found for ${missingOwner.tenantSlug}.`,
+        422,
+      );
     }
+    const userIds = selected.length
+      ? resolved.flatMap((target) => target.userIds)
+      : undefined;
     const broadcast: ServerBroadcastMessage = {
       id:
         !platformPush &&
@@ -165,6 +253,12 @@ export async function POST(req: NextRequest) {
       targetAudience,
       tenantSlug,
       ownerUserIds: body.ownersOnly ? userIds : undefined,
+      tenantTargets: targets
+        ? resolved.map((target) => ({
+            tenantSlug: target.tenantSlug,
+            ownerUserIds: target.ownersOnly ? target.userIds : undefined,
+          }))
+        : undefined,
       targetView:
         typeof body.targetView === "string" ? body.targetView : undefined,
       sentBy: session.user.name,
@@ -190,11 +284,9 @@ export async function POST(req: NextRequest) {
       },
       subscriptions,
     );
-    const { ownerUserIds: _ownerUserIds, ...result } = saved;
-
     return NextResponse.json({
       success: true,
-      broadcast: result,
+      broadcast: publicBroadcast(saved),
       deliveredTo: sent,
       webPushSent: sent,
       webPushFailed: failed,

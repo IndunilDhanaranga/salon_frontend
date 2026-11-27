@@ -15,9 +15,9 @@ The Next.js server sends Web Push using the existing VAPID keys. Laravel (`salon
 
 The service worker stores the device ID, public VAPID key, and renewal token in CacheStorage. On subscription changes it sends the current endpoint with that token, preserving the association with the signed-in account even if the app is closed. Foreground setup also reconciles on app resume and network reconnection.
 
-## Send to a business
+## Send to selected businesses
 
-In Admin Portal → Push Notifications, select a business and choose **All business users** or **Business owner only**. **All platform devices** is available as an explicit selection for platform-wide notices.
+In Admin Portal → Push Notifications, add the businesses you want to notify. Choose **All business users** or **Business owner only** for each business, then send the message once. A device eligible through multiple businesses receives one push. **All platform devices** is available as an explicit selection for platform-wide notices.
 
 Business targeting reads current memberships and owner roles from Laravel when the notification is sent. Deploy the Laravel recipient endpoint before the frontend. After deploying, users with existing subscriptions need to open the app while signed in once to link their devices to their accounts. The composer reports provider acceptances and failures for the selected recipients.
 

@@ -214,7 +214,7 @@ test("business push selects only matching subscriptions and can restrict deliver
       },
     },
   );
-  const all = await getBroadcastSubscriptions(["owner", "staff"]);
+  const all = await getBroadcastSubscriptions(["owner", "staff", "owner"]);
   assert.deepEqual(
     all.map((record) => record.deviceId),
     ["owner-phone", "owner-tablet", "staff-phone"],
@@ -245,6 +245,7 @@ test("notification route resolves owner on the server and scopes in-app history"
   const other = { slug: "other" };
   const messages = [];
   const selectedUsers = [];
+  let pushCount = 0;
   let backendAvailable = true;
   const { GET, POST } = loadSource(
     "src/app/api/notifications/broadcast/route.ts",
@@ -255,14 +256,18 @@ test("notification route resolves owner on the server and scopes in-app history"
         if (name.endsWith("notification-session"))
           return {
             readNotificationSession: async ({ session }) => session,
-            readNotificationBusinesses: async () => ({ tenants: [selected] }),
+            readNotificationBusinesses: async () => ({
+              tenants: [selected, other],
+            }),
             canSendPlatformPush: ({ user }) => user.is_platform_admin === true,
           };
         if (name.endsWith("notification-backend"))
           return {
             getBusinessPushRecipients: async (slug, ownersOnly) => {
-              assert.equal(slug, "selected");
               if (!backendAvailable) throw new Error("Unavailable");
+              if (slug === other.slug)
+                return ownersOnly ? [] : [owner.id, staff.id];
+              assert.equal(slug, selected.slug);
               return ownersOnly ? [owner.id] : [owner.id, staff.id];
             },
           };
@@ -277,7 +282,10 @@ test("notification route resolves owner on the server and scopes in-app history"
               messages.push(message);
               return message;
             },
-            broadcastWebPush: async () => ({ sent: 2, failed: 1 }),
+            broadcastWebPush: async () => {
+              pushCount++;
+              return { sent: 2, failed: 1 };
+            },
           };
         return require(name);
       },
@@ -306,8 +314,8 @@ test("notification route resolves owner on the server and scopes in-app history"
   );
   const response = await POST(request(admin, null, payload));
   assert.equal(response.status, 200);
-  assert.deepEqual(messages[0].ownerUserIds, [owner.id]);
-  assert.deepEqual(selectedUsers[0], [owner.id]);
+  assert.deepEqual(Array.from(messages[0].ownerUserIds), [owner.id]);
+  assert.deepEqual(Array.from(selectedUsers[0]), [owner.id]);
   assert.equal((await response.json()).webPushSent, 2);
   assert.equal((await GET(request(null, selected))).status, 401);
   assert.equal((await GET(request(staff, selected, {}, other))).status, 403);
@@ -332,16 +340,89 @@ test("notification route resolves owner on the server and scopes in-app history"
     }),
   );
   const { broadcasts } = await (await GET(request(staff, selected))).json();
-  assert.deepEqual(selectedUsers[1], [owner.id, staff.id]);
+  assert.deepEqual(Array.from(selectedUsers[1]), [owner.id, staff.id]);
   assert.deepEqual(
     broadcasts.map((message) => message.message),
     ["Everyone"],
   );
 
+  const multi = {
+    title: "Mixed notice",
+    message: "Mixed audience",
+    platformPush: true,
+    targets: [
+      { tenantSlug: selected.slug, ownersOnly: true },
+      { tenantSlug: other.slug, ownersOnly: false },
+    ],
+  };
+  assert.equal((await POST(request(staff, selected, multi))).status, 403);
+  for (const targets of [
+    [],
+    [multi.targets[0], multi.targets[0]],
+    [{ tenantSlug: selected.slug }],
+  ]) {
+    assert.equal(
+      (await POST(request(admin, null, { ...multi, targets }))).status,
+      400,
+    );
+  }
+  assert.equal(
+    (
+      await POST(
+        request(admin, null, {
+          ...multi,
+          targets: [
+            multi.targets[0],
+            { tenantSlug: "missing", ownersOnly: false },
+          ],
+        }),
+      )
+    ).status,
+    404,
+  );
+  assert.equal(
+    (
+      await POST(
+        request(admin, null, {
+          ...multi,
+          targets: [
+            multi.targets[0],
+            { ...multi.targets[1], ownersOnly: true },
+          ],
+        }),
+      )
+    ).status,
+    422,
+  );
   backendAvailable = false;
-  assert.equal((await POST(request(admin, null, payload))).status, 500);
+  assert.equal((await POST(request(admin, null, multi))).status, 500);
   assert.equal(messages.length, 2);
   assert.equal(selectedUsers.length, 2);
+  assert.equal(pushCount, 2);
+
+  backendAvailable = true;
+  const batch = await POST(request(admin, null, multi));
+  assert.equal(batch.status, 200);
+  assert.equal(messages.length, 3);
+  assert.equal(pushCount, 3);
+  assert.deepEqual(Array.from(selectedUsers[2]), [
+    owner.id,
+    owner.id,
+    staff.id,
+  ]);
+  const { broadcast } = await batch.json();
+  assert.equal(broadcast.tenantTargets, undefined);
+
+  const readBatch = async (user, tenant) => {
+    const { broadcasts } = await (await GET(request(user, tenant))).json();
+    return broadcasts.find((entry) => entry.id === broadcast.id);
+  };
+  assert.equal(await readBatch(staff, selected), undefined);
+  assert.equal(await readBatch(owner, null), undefined);
+  assert.equal((await readBatch(owner, selected)).tenantSlug, selected.slug);
+  const staffNotice = await readBatch(staff, other);
+  assert.equal(staffNotice.tenantSlug, other.slug);
+  assert.equal(staffNotice.tenantTargets, undefined);
 });
 
 test("a signed-out worker can renew an attributed device only with its token", async () => {

@@ -49,6 +49,7 @@ export interface ServerBroadcastMessage {
   targetAudience?: string;
   tenantSlug?: string;
   ownerUserIds?: string[];
+  tenantTargets?: { tenantSlug: string; ownerUserIds?: string[] }[];
   targetView?: string;
   sentBy: string;
   sentAt: string;

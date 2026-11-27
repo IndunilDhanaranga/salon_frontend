@@ -20,6 +20,7 @@ export function PwaInstallBanner() {
   const installingRef = useRef(false);
   const [installed, setInstalled] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -33,16 +34,19 @@ export function PwaInstallBanner() {
     };
     syncDisplayMode();
     promptRef.current = window.salonInstallPrompt ?? null;
+    setReady(Boolean(promptRef.current));
 
     const handlePrompt = (event: Event) => {
       event.preventDefault();
       promptRef.current = event as BeforeInstallPromptEvent;
       window.salonInstallPrompt = promptRef.current;
+      setReady(true);
       setError("");
     };
     const handleInstalled = () => {
       promptRef.current = null;
       window.salonInstallPrompt = null;
+      setReady(false);
       setInstalled(true);
       setError("");
     };
@@ -62,19 +66,14 @@ export function PwaInstallBanner() {
     if (installingRef.current) return;
     const prompt = promptRef.current ?? window.salonInstallPrompt;
     if (!prompt) {
-      setError(
-        window.isSecureContext
-          ? "onbeforeinstallprompt" in window
-            ? "Installation is not ready yet. Please try again shortly."
-            : "This browser does not support installation from this button."
-          : "App installation requires a secure HTTPS connection or localhost.",
-      );
+      setReady(false);
       return;
     }
 
     // Browser install events are single-use, including after dismissal.
     promptRef.current = null;
     window.salonInstallPrompt = null;
+    setReady(false);
     installingRef.current = true;
     setBusy(true);
     setError("");
@@ -98,8 +97,11 @@ export function PwaInstallBanner() {
         type="button"
         className="button primary full"
         onClick={() => void install()}
-        disabled={busy}
+        disabled={busy || !ready}
         aria-busy={busy}
+        title={
+          ready ? "Install App" : "Waiting for browser install availability"
+        }
       >
         <Download size={16} aria-hidden="true" />
         {busy ? "Installing…" : "Install App"}

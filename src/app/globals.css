@@ -1830,7 +1830,6 @@ dd {
     height: auto;
     max-height: none;
     overflow: visible;
-    padding-bottom: 76px;
     min-height: 0;
   }
   .workspace-body {
@@ -1840,10 +1839,17 @@ dd {
     padding: 0 20px 20px;
   }
   .workspace-footer {
-    flex-shrink: 0;
-    margin-top: auto;
-    padding: 18px 20px 24px;
-    margin-bottom: calc(64px + env(safe-area-inset-bottom, 16px));
+    padding: 12px 20px;
+  }
+  .workspace-footer > span:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .workspace-footer > span:first-child > span {
+    margin-left: 0;
+    font-size: 11px;
+    line-height: 1.4;
   }
   .topbar {
     min-height: 55px;
@@ -1991,12 +1997,10 @@ dd {
   .workspace-body {
     padding-left: 14px;
     padding-right: 14px;
-    padding-bottom: calc(90px + env(safe-area-inset-bottom, 16px)) !important;
   }
   .workspace-footer {
     padding-left: 14px;
     padding-right: 14px;
-    padding-bottom: 24px;
   }
   .page-heading {
     flex-direction: column;

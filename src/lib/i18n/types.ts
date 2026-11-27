@@ -58,6 +58,13 @@ export interface TranslationDictionary {
     guidedTour: string;
     exitDemo: string;
   };
+  pwaInstall: {
+    install: string;
+    installing: string;
+    appleInstructions: string;
+    browserInstructions: string;
+    alreadyInstalled: string;
+  };
   nav: {
     overview: string;
     appointments: string;

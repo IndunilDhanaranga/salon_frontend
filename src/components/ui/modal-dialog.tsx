@@ -45,6 +45,7 @@ export function ModalDialog({
     <dialog
       ref={dialogRef}
       className={className}
+      aria-label={title}
       onClick={(e) => {
         if (e.target === dialogRef.current) {
           onClose();

@@ -18,6 +18,7 @@ import {
 } from "@/features/business";
 import { setupAutoPushPermission } from "@/lib/device-registry";
 import { useWorkspace } from "./use-workspace";
+import { PwaInstallButton } from "./pwa-install-button";
 import {
   I18nProvider,
   LanguagePreferenceModal,
@@ -29,6 +30,7 @@ export function SalonWorkspace() {
   return (
     <I18nProvider isLoggedIn={!!w.session}>
       <SalonWorkspaceInner w={w} />
+      {w.session && !w.initializing && <PwaInstallButton />}
     </I18nProvider>
   );
 }

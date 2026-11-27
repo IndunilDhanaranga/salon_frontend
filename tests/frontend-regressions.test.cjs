@@ -47,6 +47,42 @@ const tenant = {
   },
 };
 
+test("PWA install signals are retained before sign-in and restored after reload", () => {
+  const storage = new Map();
+  const initialize = () => {
+    const window = new EventTarget();
+    loadSource("public/pwa-install.js", {
+      window,
+      Event,
+      localStorage: {
+        getItem: (key) => storage.get(key),
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: (key) => storage.delete(key),
+      },
+    });
+    return window;
+  };
+
+  const window = initialize();
+  const prompt = new Event("beforeinstallprompt", { cancelable: true });
+  window.dispatchEvent(prompt);
+  assert.equal(prompt.defaultPrevented, true);
+  assert.equal(window.salonPwaInstall.offered, true);
+  assert.equal(window.salonPwaInstall.prompt, prompt);
+
+  window.dispatchEvent(new Event("appinstalled"));
+  assert.equal(window.salonPwaInstall.prompt, null);
+  assert.equal(window.salonPwaInstall.installed, true);
+
+  const reloaded = initialize();
+  assert.equal(reloaded.salonPwaInstall.installed, true);
+  reloaded.dispatchEvent(
+    new Event("beforeinstallprompt", { cancelable: true }),
+  );
+  assert.equal(reloaded.salonPwaInstall.installed, false);
+  assert.equal(initialize().salonPwaInstall.installed, false);
+});
+
 test("permission and subscription entitlements both apply", () => {
   const { canPermission } = loadSource("src/lib/access.ts");
   assert.equal(canPermission(tenant, "orders.manage"), true);

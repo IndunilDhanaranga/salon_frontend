@@ -62,6 +62,15 @@ export const en: TranslationDictionary = {
     guidedTour: "Guided tour",
     exitDemo: "Exit demo",
   },
+  pwaInstall: {
+    install: "Install app",
+    installing: "Installing…",
+    appleInstructions:
+      "In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.",
+    browserInstructions:
+      "Open your browser menu and choose Install Salon or Add to Home screen.",
+    alreadyInstalled: "Already installed",
+  },
   nav: {
     overview: "Overview",
     appointments: "Appointments",

@@ -438,16 +438,44 @@ input[type="checkbox"] {
   color: var(--muted);
 }
 
-/* ==========================================================================
-   PWA Install Banner (Login Page)
-   ========================================================================== */
-.pwa-install-banner {
-  margin-top: 22px;
+/* PWA install action in the signed-in workspace */
+.button.pwa-install-button {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(
+    var(--mobile-nav-height, env(safe-area-inset-bottom, 0px)) + 16px
+  );
+  z-index: 95;
+  min-height: 44px;
+  max-width: calc(100% - 32px);
+  border-radius: 999px;
+  box-shadow: var(--menu-shadow);
+  animation: pwa-install-enter 0.3s ease-out both;
 }
-.pwa-install-banner p {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: 12px;
+
+@keyframes pwa-install-enter {
+  from {
+    opacity: 0;
+    transform: translateX(calc(100% + 16px + env(safe-area-inset-right, 0px)));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.form-dialog.pwa-install-dialog {
+  width: min(420px, calc(100% - 24px));
+  padding: 24px;
+}
+
+.pwa-install-dialog .dialog-title {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.pwa-install-dialog .dialog-actions {
+  flex-wrap: wrap;
 }
 
 .workspace-layout {

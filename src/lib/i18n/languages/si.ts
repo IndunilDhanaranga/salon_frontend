@@ -62,6 +62,15 @@ export const si: TranslationDictionary = {
     guidedTour: "පද්ධති චාරිකාව",
     exitDemo: "නිරූපණයෙන් පිටවෙන්න",
   },
+  pwaInstall: {
+    install: "යෙදුම ස්ථාපනය කරන්න",
+    installing: "ස්ථාපනය වෙමින් පවතී…",
+    appleInstructions:
+      "Safari හි Share ඔබා Add to Home Screen තෝරන්න. Open as Web App පෙන්වන්නේ නම් එය සක්‍රිය කර Add ඔබන්න.",
+    browserInstructions:
+      "ඔබේ බ්‍රවුසරයේ මෙනුව විවෘත කර Install Salon හෝ Add to Home screen තෝරන්න.",
+    alreadyInstalled: "දැනටමත් ස්ථාපනය කර ඇත",
+  },
   nav: {
     overview: "දළ විශ්ලේෂණය",
     appointments: "වෙන්කිරීම්",

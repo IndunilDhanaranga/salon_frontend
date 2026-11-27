@@ -4,11 +4,19 @@ import {
   registerServerDevice,
   type ServerDeviceRecord,
 } from "@/lib/server/notification-store";
+import {
+  canSendPlatformPush,
+  readNotificationSession,
+} from "@/lib/server/notification-session";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const session = await readNotificationSession(req);
+  if (!session || !canSendPlatformPush(session)) {
+    return NextResponse.json({ error: "Access denied." }, { status: 403 });
+  }
   const devices = await getServerDevices();
   return NextResponse.json({
     devices,

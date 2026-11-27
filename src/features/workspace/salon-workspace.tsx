@@ -16,10 +16,7 @@ import {
   NotificationProvider,
   SubscriptionBanner,
 } from "@/features/business";
-import {
-  registerCurrentDevice,
-  setupAutoPushPermission,
-} from "@/lib/device-registry";
+import { setupAutoPushPermission } from "@/lib/device-registry";
 import { useWorkspace } from "./use-workspace";
 import {
   I18nProvider,
@@ -140,6 +137,7 @@ function SalonWorkspaceInner({ w }: { w: ReturnType<typeof useWorkspace> }) {
         }
       >
         <NotificationProvider
+          key={`${tenant.id}:${session.user.id}`}
           tenant={tenant}
           currentUser={{
             id: session.user.id,

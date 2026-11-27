@@ -195,6 +195,7 @@ export function SubscriptionRenewalForm({
           message: `${tenant.name} submitted a payment slip for ${formattedAmount} (${subscription.plan_name}). Ref: ${reference.trim()}.`,
           priority: "urgent",
           category: "renewal_submitted",
+          tenantSlug: tenant.slug,
           targetAudience: "platform_admin",
           targetView: "subscriptions",
           sentBy: tenant.name,

@@ -13,7 +13,13 @@ The Next.js server sends Web Push using the existing VAPID keys. Laravel (`salon
 5. Import the existing local records with `node scripts/import-notifications.cjs` after the backend is deployed and its token is configured. An optional argument supplies another saved JSON file. Existing database records take precedence, including renewals that race the import. The original file is preserved.
 6. Deploy/restart Next.js. Open the installed app once on each phone to activate the updated worker and save its background renewal context.
 
-The service worker stores the device ID and public VAPID key in CacheStorage, shared with the page. On subscription changes it sends the current endpoint with that ID, and schedules a Background Sync retry where supported. Foreground setup also reconciles on app resume and network reconnection. A failed server save returns a pending result rather than reporting subscription success.
+The service worker stores the device ID, public VAPID key, and renewal token in CacheStorage. On subscription changes it sends the current endpoint with that token, preserving the association with the signed-in account even if the app is closed. Foreground setup also reconciles on app resume and network reconnection.
+
+## Send to a business
+
+In Admin Portal → Push Notifications, select a business and choose **All business users** or **Business owner only**. **All platform devices** is available as an explicit selection for platform-wide notices.
+
+Business targeting reads current memberships and owner roles from Laravel when the notification is sent. Deploy the Laravel recipient endpoint before the frontend. After deploying, users with existing subscriptions need to open the app while signed in once to link their devices to their accounts. The composer reports provider acceptances and failures for the selected recipients.
 
 ## Verify on a phone
 

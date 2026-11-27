@@ -11,6 +11,7 @@ function loadSource(file, globals = {}) {
       compilerOptions: {
         module: ts.ModuleKind.CommonJS,
         target: ts.ScriptTarget.ES2022,
+        esModuleInterop: true,
       },
     }).outputText,
     {
@@ -72,7 +73,7 @@ test("subscription success requires server acknowledgement, and retries reuse th
     },
     fetch: async (url, options) => {
       calls.push({ url, options });
-      return { ok: status === 200 };
+      return Response.json({ renewalToken: "phone-renewal" }, { status });
     },
   });
   assert.equal(await subscribeToWebPush(), "pending");
@@ -80,10 +81,9 @@ test("subscription success requires server acknowledgement, and retries reuse th
   assert.equal(await subscribeToWebPush(), "granted");
   assert.equal(creates, 0);
   assert.equal(JSON.parse(calls[0].options.body).deviceId, "phone");
-  assert.equal(
-    (await cache.get("/__salon-push-context").json()).deviceId,
-    "phone",
-  );
+  const context = await cache.get("/__salon-push-context").json();
+  assert.equal(context.deviceId, "phone");
+  assert.equal(context.renewalToken, "phone-renewal");
 });
 
 test("background renewal sends the saved device ID and retries failed synchronization", async () => {
@@ -107,7 +107,8 @@ test("background renewal sends the saved device ID and retries failed synchroniz
     },
     caches: {
       open: async () => ({
-        match: async () => new Response(JSON.stringify({ deviceId: "phone" })),
+        match: async () =>
+          Response.json({ deviceId: "phone", renewalToken: "phone-renewal" }),
       }),
     },
     fetch: async (url, options) => {
@@ -123,6 +124,7 @@ test("background renewal sends the saved device ID and retries failed synchroniz
   });
   await completion;
   assert.equal(requests[0].deviceId, "phone");
+  assert.equal(requests[0].renewalToken, "phone-renewal");
   assert.equal(requests[0].subscription.endpoint, "https://push.test/renewed");
   assert.deepEqual(retries, ["salon-push-resubscribe"]);
   ok = true;
@@ -162,4 +164,242 @@ test("backend storage outages do not silently save subscriptions to a temporary 
     },
   );
   await assert.rejects(notificationBackend("subscriptions", "POST", {}), /503/);
+});
+
+test("business push selects only matching subscriptions and can restrict delivery to the owner", async () => {
+  const subscription = (
+    deviceId,
+    userId,
+    endpoint = deviceId,
+    subscribedAt = "2026-11-24T12:00:00Z",
+  ) => ({
+    deviceId,
+    subscription: { endpoint: `https://push.test/${endpoint}` },
+    subscribedAt,
+    recipient: userId ? { userId } : undefined,
+  });
+  const stored = [
+    subscription("owner-phone", "owner"),
+    subscription("owner-tablet", "owner"),
+    subscription("staff-phone", "staff"),
+    subscription("other-business", "other"),
+    subscription("former-staff", "removed"),
+    subscription("legacy", null),
+    subscription("shared-old", "owner", "shared"),
+    subscription("shared-new", "other", "shared", "2026-11-26T12:00:00Z"),
+  ];
+  const sent = [];
+  const { getBroadcastSubscriptions, broadcastWebPush } = loadSource(
+    "src/lib/server/notification-store.ts",
+    {
+      process: {
+        cwd: () => ".",
+        env: {
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: "public",
+          VAPID_PRIVATE_KEY: "private",
+        },
+      },
+      require: (name) => {
+        if (name === "./notification-backend")
+          return {
+            useNotificationBackend: () => true,
+            notificationBackend: async () => stored.slice(),
+          };
+        if (name === "web-push")
+          return {
+            setVapidDetails() {},
+            sendNotification: async ({ endpoint }) => sent.push(endpoint),
+          };
+        return require(name);
+      },
+    },
+  );
+  const all = await getBroadcastSubscriptions(["owner", "staff"]);
+  assert.deepEqual(
+    all.map((record) => record.deviceId),
+    ["owner-phone", "owner-tablet", "staff-phone"],
+  );
+  const owners = await getBroadcastSubscriptions(["owner"]);
+  const result = await broadcastWebPush(
+    { id: "test", title: "Notice", body: "Owner notice" },
+    owners,
+  );
+  assert.equal(result.sent, 2);
+  assert.equal(result.failed, 0);
+  assert.deepEqual(sent, [
+    "https://push.test/owner-phone",
+    "https://push.test/owner-tablet",
+  ]);
+});
+
+test("notification route resolves owner on the server and scopes in-app history", async () => {
+  const owner = { id: "owner", name: "Owner" };
+  const staff = { id: "staff", name: "Staff" };
+  const admin = {
+    name: "Admin",
+    email: "admin@salon.test",
+    is_platform_admin: true,
+    platform_permissions: ["platform.dashboard.view"],
+  };
+  const selected = { slug: "selected" };
+  const other = { slug: "other" };
+  const messages = [];
+  const selectedUsers = [];
+  let backendAvailable = true;
+  const { GET, POST } = loadSource(
+    "src/app/api/notifications/broadcast/route.ts",
+    {
+      require: (name) => {
+        if (name === "next/server") return { NextResponse: Response };
+        if (name.endsWith("proxy-policy")) return { isSameOrigin: () => true };
+        if (name.endsWith("notification-session"))
+          return {
+            readNotificationSession: async ({ session }) => session,
+            readNotificationBusinesses: async () => ({ tenants: [selected] }),
+            canSendPlatformPush: ({ user }) => user.is_platform_admin === true,
+          };
+        if (name.endsWith("notification-backend"))
+          return {
+            getBusinessPushRecipients: async (slug, ownersOnly) => {
+              assert.equal(slug, "selected");
+              if (!backendAvailable) throw new Error("Unavailable");
+              return ownersOnly ? [owner.id] : [owner.id, staff.id];
+            },
+          };
+        if (name.endsWith("notification-store"))
+          return {
+            getServerBroadcasts: async () => messages,
+            getBroadcastSubscriptions: async (ids) => {
+              selectedUsers.push(ids);
+              return [];
+            },
+            addServerBroadcast: async (message) => {
+              messages.push(message);
+              return message;
+            },
+            broadcastWebPush: async () => ({ sent: 2, failed: 1 }),
+          };
+        return require(name);
+      },
+    },
+  );
+  const request = (user, tenant, body = {}, membership = tenant) => ({
+    session: user ? { user, tenants: membership ? [membership] : [] } : null,
+    nextUrl: new URL(
+      `https://salon.test/api/notifications/broadcast?tenant=${tenant?.slug || ""}`,
+    ),
+    json: async () => body,
+  });
+  const payload = {
+    title: "Notice",
+    message: "Private",
+    platformPush: true,
+    tenantSlug: "selected",
+    ownersOnly: true,
+    ownerUserIds: [staff.id],
+  };
+  assert.equal((await POST(request(staff, selected, payload))).status, 403);
+  assert.equal(
+    (await POST(request(admin, null, { ...payload, tenantSlug: "missing" })))
+      .status,
+    404,
+  );
+  const response = await POST(request(admin, null, payload));
+  assert.equal(response.status, 200);
+  assert.deepEqual(messages[0].ownerUserIds, [owner.id]);
+  assert.deepEqual(selectedUsers[0], [owner.id]);
+  assert.equal((await response.json()).webPushSent, 2);
+  assert.equal((await GET(request(null, selected))).status, 401);
+  assert.equal((await GET(request(staff, selected, {}, other))).status, 403);
+  assert.equal(
+    (await (await GET(request(staff, selected))).json()).broadcasts.length,
+    0,
+  );
+  assert.equal(
+    (await (await GET(request(staff, other))).json()).broadcasts.length,
+    0,
+  );
+  assert.equal(
+    (await (await GET(request(owner, selected))).json()).broadcasts.length,
+    1,
+  );
+
+  await POST(
+    request(admin, null, {
+      ...payload,
+      ownersOnly: false,
+      message: "Everyone",
+    }),
+  );
+  const { broadcasts } = await (await GET(request(staff, selected))).json();
+  assert.deepEqual(selectedUsers[1], [owner.id, staff.id]);
+  assert.deepEqual(
+    broadcasts.map((message) => message.message),
+    ["Everyone"],
+  );
+
+  backendAvailable = false;
+  assert.equal((await POST(request(admin, null, payload))).status, 500);
+  assert.equal(messages.length, 2);
+  assert.equal(selectedUsers.length, 2);
+});
+
+test("a signed-out worker can renew an attributed device only with its token", async () => {
+  const records = new Map();
+  const { POST } = loadSource("src/app/api/notifications/subscribe/route.ts", {
+    process: { env: { NOTIFICATION_STORE_TOKEN: "test-secret" } },
+    require: (name) => {
+      if (name === "next/server") return { NextResponse: Response };
+      if (name.endsWith("proxy-policy")) return { isSameOrigin: () => true };
+      if (name.endsWith("notification-session"))
+        return {
+          readNotificationSession: async ({ session }) => session,
+        };
+      if (name.endsWith("notification-store"))
+        return {
+          getPushSubscriptions: async () => [...records.values()],
+          addPushSubscription: async (deviceId, subscription, attribution) => {
+            records.set(deviceId, { deviceId, subscription, ...attribution });
+          },
+        };
+      return require(name);
+    },
+  });
+  const request = (action, endpoint, session, renewalToken) => ({
+    session,
+    json: async () => ({
+      deviceId: "phone",
+      action,
+      subscription: { endpoint },
+      renewalToken,
+      recipient: { userId: "forged" },
+    }),
+  });
+  const session = {
+    user: { id: "owner", email: "OWNER@salon.test", is_platform_admin: false },
+    tenants: [{ slug: "first" }, { slug: "second" }],
+  };
+  const signup = await POST(
+    request("subscribe", "https://push.test/first", session),
+  );
+  const { renewalToken } = await signup.json();
+  assert.ok(renewalToken);
+  assert.equal(records.get("phone").recipient.userId, "owner");
+  assert.equal(
+    (await POST(request("resubscribe", "https://push.test/untrusted"))).status,
+    403,
+  );
+  assert.equal(
+    (
+      await POST(
+        request("resubscribe", "https://push.test/second", null, renewalToken),
+      )
+    ).status,
+    200,
+  );
+  assert.equal(records.get("phone").recipient.userId, "owner");
+  assert.equal(
+    records.get("phone").subscription.endpoint,
+    "https://push.test/second",
+  );
 });

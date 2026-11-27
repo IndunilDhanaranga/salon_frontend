@@ -17,11 +17,8 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
-import {
-  fetchServerDevices,
-  playFacebookNotificationSound,
-  type DeviceRecord,
-} from "@/lib/device-registry";
+import type { PlatformTenant } from "@/lib/types";
+import { fetchServerDevices, type DeviceRecord } from "@/lib/device-registry";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -35,6 +32,7 @@ interface SentMessage {
   sentAt: string;
   sentBy: string;
   deliveredTo: number;
+  audience: string;
 }
 
 type QuickTemplate = {
@@ -93,7 +91,6 @@ const QUICK_TEMPLATES: QuickTemplate[] = [
 /*  Storage Keys                                                       */
 /* ------------------------------------------------------------------ */
 
-const PUSH_BROADCAST_KEY = "salon_platform_push_broadcast";
 const SENT_HISTORY_KEY = "salon_platform_push_history";
 
 /* ------------------------------------------------------------------ */
@@ -101,24 +98,31 @@ const SENT_HISTORY_KEY = "salon_platform_push_history";
 /* ------------------------------------------------------------------ */
 
 export function PlatformPushNotifications({
-  senderName,
-  busy: _busy,
+  senderId,
+  businesses,
+  busy,
 }: {
-  senderName: string;
+  senderId: string;
+  businesses: PlatformTenant[];
   busy: boolean;
 }) {
   const { language } = useTranslation();
 
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
+  const [businessSlug, setBusinessSlug] = useState("");
+  const [ownersOnly, setOwnersOnly] = useState(false);
   const [priority, setPriority] = useState<"normal" | "urgent">("normal");
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
+  const [sendError, setSendError] = useState("");
   const [devices, setDevices] = useState<DeviceRecord[]>([]);
   const [sentHistory, setSentHistory] = useState<SentMessage[]>([]);
 
   const isSi = language === "si";
+  const historyKey = `${SENT_HISTORY_KEY}:${senderId}`;
+  const business = businesses.find((item) => item.slug === businessSlug);
 
   // Labels
   const L = useMemo(
@@ -127,20 +131,24 @@ export function PlatformPushNotifications({
         ? {
             pageTitle: "පුෂ් දැනුම්දීම් කේන්ද්‍රය",
             pageDesc:
-              "පද්ධතියට එක් වරක් හෝ ප්‍රවේශ වූ සියලුම iPhone, MacBook, Android සහ පරිගණක උපාංග වෙත ක්ෂණික දැනුම්දීම් යවන්න.",
+              "ව්‍යාපාරයක් තෝරා එහි සියලුම පරිශීලකයින්ට හෝ හිමිකරුට පමණක් දැනුම්දීම් යවන්න.",
             composeTitle: "නව පණිවිඩයක් සකසන්න",
-            composeDesc:
-              "මාතෘකාව සහ පණිවිඩය ටයිප් කර සියලුම උපාංග වෙත ක්ෂණිකව නිකුත් කරන්න.",
+            composeDesc: "ව්‍යාපාරය සහ ලබන්නන් තෝරා පණිවිඩය සකසන්න.",
+            business: "ව්‍යාපාරය",
+            selectBusiness: "ව්‍යාපාරයක් තෝරන්න",
+            allDevices: "පද්ධතියේ සියලුම උපාංග",
+            recipients: "ලබන්නන්",
+            allUsers: "ව්‍යාපාරයේ සියලුම පරිශීලකයින්",
+            ownerOnly: "ව්‍යාපාර හිමිකරු පමණි",
             titleLabel: "මාතෘකාව",
             titlePlaceholder: "උදා: පද්ධති යාවත්කාලීනය, නිවාඩු දැනුම්දීම...",
             messageLabel: "පණිවිඩය",
-            messagePlaceholder:
-              "සියලුම පරිශීලකයින්ගේ උපාංග වෙත ලැබිය යුතු පණිවිඩය ඇතුලත් කරන්න...",
+            messagePlaceholder: "දැනුම්දීමේ පණිවිඩය ඇතුළත් කරන්න...",
             priorityLabel: "ප්‍රමුඛතාවය",
             normal: "සාමාන්‍ය",
             urgent: "හදිසි (Urgent)",
             templates: "ක්ෂණික ආකෘති",
-            sendButton: "සියලුම උපාංග වෙත යවන්න",
+            sendButton: "දැනුම්දීම යවන්න",
             sendingButton: "යවමින් පවතී...",
             registeredDevices: "ලියාපදිංචි උපාංග නාමාවලිය",
             totalDevices: "මුළු උපාංග",
@@ -149,12 +157,15 @@ export function PlatformPushNotifications({
             pushEnabled: "Push සක්‍රියයි",
             sentHistory: "යැවූ පණිවිඩ ඉතිහාසය",
             noHistory: "තවම පණිවිඩ යවා නැත.",
-            deliveredTo: "යවන ලද්දේ",
+            deliveredTo: "පුෂ් සේවාව පිළිගත්",
             devices_suffix: "උපාංග",
             sentBy: "යවූයේ",
             clearHistory: "ඉතිහාසය මකන්න",
-            sentSuccess:
-              "පණිවිඩය සියලුම iPhone, MacBook, Android සහ පරිගණක වෙත සාර්ථකව යවන ලදී!",
+            noDevices:
+              "සුදුසු ලියාපදිංචි උපාංග හමු නොවීය. දැනුම්දීම යෙදුම තුළ ඇත.",
+            accepted: (sent: number, failed: number) =>
+              `පුෂ් සේවාව උපාංග ${sent}ක් පිළිගත් අතර ${failed}ක් අසාර්ථක විය.`,
+            sendFailed: "දැනුම්දීම යැවීමට නොහැකි විය.",
             deviceName: "උපාංගය සහ ආකෘතිය",
             user: "පරිශීලක",
             lastSeen: "අවසන් ක්‍රියාකාරීත්වය",
@@ -166,21 +177,25 @@ export function PlatformPushNotifications({
         : {
             pageTitle: "Push Notification Center",
             pageDesc:
-              "Send instant Facebook-style push notifications to every iPhone, MacBook, Android, and Desktop device that has logged in at least once.",
+              "Send a push notification to a business’s users or only its owner.",
             composeTitle: "Compose New Message",
-            composeDesc:
-              "Type a title and message, then broadcast to all registered devices.",
+            composeDesc: "Choose the business and recipients for your message.",
+            business: "Business",
+            selectBusiness: "Select a business",
+            allDevices: "All platform devices",
+            recipients: "Recipients",
+            allUsers: "All business users",
+            ownerOnly: "Business owner only",
             titleLabel: "Notification Title",
             titlePlaceholder:
               "e.g. System Update, Holiday Notice, Urgent Alert...",
             messageLabel: "Message Body",
-            messagePlaceholder:
-              "Type the notification message all users will receive on their device screens...",
+            messagePlaceholder: "Enter the notification message...",
             priorityLabel: "Priority",
             normal: "Normal",
             urgent: "Urgent",
             templates: "Quick Templates",
-            sendButton: "Send to All Devices",
+            sendButton: "Send notification",
             sendingButton: "Broadcasting...",
             registeredDevices: "Registered Devices Registry",
             totalDevices: "Total Devices",
@@ -189,12 +204,15 @@ export function PlatformPushNotifications({
             pushEnabled: "Push Enabled",
             sentHistory: "Sent Message History",
             noHistory: "No messages have been sent yet.",
-            deliveredTo: "Delivered to",
+            deliveredTo: "Push accepted for",
             devices_suffix: "devices",
             sentBy: "Sent by",
             clearHistory: "Clear History",
-            sentSuccess:
-              "Message successfully broadcasted to all iPhone, MacBook, Android, and PC devices!",
+            noDevices:
+              "No eligible subscribed devices were found. The notification is available in the app.",
+            accepted: (sent: number, failed: number) =>
+              `Push accepted for ${sent} ${sent === 1 ? "device" : "devices"}. ${failed} failed.`,
+            sendFailed: "The notification could not be sent.",
             deviceName: "Device & Model",
             user: "User",
             lastSeen: "Last Active",
@@ -216,9 +234,10 @@ export function PlatformPushNotifications({
     }
   }, []);
 
-  const loadHistory = () => {
+  const loadHistory = useCallback(() => {
+    setSentHistory([]);
     try {
-      const raw = localStorage.getItem(SENT_HISTORY_KEY);
+      const raw = localStorage.getItem(historyKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setSentHistory(parsed);
@@ -226,7 +245,7 @@ export function PlatformPushNotifications({
     } catch {
       /* empty */
     }
-  };
+  }, [historyKey]);
 
   // Load devices and history on mount + sync every 10s
   useEffect(() => {
@@ -244,10 +263,10 @@ export function PlatformPushNotifications({
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [loadDevices]);
+  }, [loadDevices, loadHistory]);
 
   const deviceStats = useMemo(() => {
-    const total = Math.max(1, devices.length);
+    const total = devices.length;
     return {
       total,
       mobile: devices.filter(
@@ -273,104 +292,72 @@ export function PlatformPushNotifications({
     setPriority(tpl.priority);
   };
 
-  const handleSend = useCallback(async () => {
-    if (!title.trim() || !message.trim()) return;
+  async function handleSend() {
+    if (
+      busy ||
+      sending ||
+      (!business && businessSlug !== "*") ||
+      !title.trim() ||
+      !message.trim()
+    )
+      return;
     setSending(true);
     setSuccessMsg("");
+    setSendError("");
 
-    const broadcastPayload = {
-      id: `push-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      type: "PLATFORM_PUSH",
-      title: title.trim(),
-      message: message.trim(),
-      priority,
-      sentBy: senderName,
-      sentAt: new Date().toISOString(),
-    };
-
-    // 1. Post to central server API so all remote devices (iPhone, MacBook, etc.) receive it
     try {
-      await fetch("/api/notifications/broadcast", {
+      const response = await fetch("/api/notifications/broadcast", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(broadcastPayload),
+        body: JSON.stringify({
+          title: title.trim(),
+          message: message.trim(),
+          priority,
+          platformPush: true,
+          tenantSlug: business?.slug,
+          ownersOnly: !!business && ownersOnly,
+        }),
       });
-    } catch {
-      /* server fallback */
-    }
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || L.sendFailed);
+      }
 
-    // 2. Write to shared localStorage key for same-browser multi-tab sync
-    try {
-      localStorage.setItem(
-        PUSH_BROADCAST_KEY,
-        JSON.stringify(broadcastPayload),
+      const historyEntry: SentMessage = {
+        ...result.broadcast,
+        deliveredTo: result.webPushSent,
+        audience: business
+          ? `${business.name} · ${ownersOnly ? L.ownerOnly : L.allUsers}`
+          : L.allDevices,
+      };
+      const updated = [historyEntry, ...sentHistory].slice(0, 50);
+      setSentHistory(updated);
+      try {
+        localStorage.setItem(historyKey, JSON.stringify(updated));
+      } catch {
+        // The current history remains available when storage is unavailable.
+      }
+
+      const { webPushSent, webPushFailed } = result;
+      setSuccessMsg(
+        webPushSent || webPushFailed
+          ? L.accepted(webPushSent, webPushFailed)
+          : L.noDevices,
       );
-    } catch {
-      /* empty */
+      setTitle("");
+      setMessage("");
+      setPriority("normal");
+    } catch (error) {
+      setSendError(error instanceof Error ? error.message : L.sendFailed);
+    } finally {
+      setSending(false);
     }
-
-    // 3. Fire BroadcastChannel for immediate cross-tab delivery
-    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
-      try {
-        const ch = new BroadcastChannel("salon_platform_push");
-        ch.postMessage(broadcastPayload);
-        ch.close();
-      } catch {
-        /* empty */
-      }
-    }
-
-    // 4. Play Facebook notification chime
-    playFacebookNotificationSound();
-
-    // 5. Fire native browser notification on admin's own machine
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "granted"
-    ) {
-      try {
-        new Notification(broadcastPayload.title, {
-          body: broadcastPayload.message,
-          icon: "/icon.svg",
-          tag: broadcastPayload.id,
-        });
-      } catch {
-        /* empty */
-      }
-    }
-
-    // 6. Save to sent history
-    const historyEntry: SentMessage = {
-      id: broadcastPayload.id,
-      title: broadcastPayload.title,
-      message: broadcastPayload.message,
-      priority: broadcastPayload.priority,
-      sentAt: broadcastPayload.sentAt,
-      sentBy: broadcastPayload.sentBy,
-      deliveredTo: deviceStats.total,
-    };
-
-    const updated = [historyEntry, ...sentHistory].slice(0, 50);
-    setSentHistory(updated);
-    try {
-      localStorage.setItem(SENT_HISTORY_KEY, JSON.stringify(updated));
-    } catch {
-      /* empty */
-    }
-
-    setTitle("");
-    setMessage("");
-    setPriority("normal");
-    setSending(false);
-    setSuccessMsg(L.sentSuccess);
-    setTimeout(() => setSuccessMsg(""), 4500);
-  }, [title, message, priority, senderName, deviceStats.total, sentHistory, L]);
+  }
 
   const clearHistory = () => {
     setSentHistory([]);
     try {
-      localStorage.removeItem(SENT_HISTORY_KEY);
+      localStorage.removeItem(historyKey);
     } catch {
       /* empty */
     }
@@ -480,6 +467,7 @@ export function PlatformPushNotifications({
                 type="button"
                 className={`push-template-chip ${tpl.priority === "urgent" ? "urgent-chip" : ""}`}
                 onClick={() => applyTemplate(tpl)}
+                disabled={sending}
               >
                 {tpl.priority === "urgent" && <AlertTriangle size={12} />}
                 {isSi ? tpl.labelSi : tpl.labelEn}
@@ -496,6 +484,49 @@ export function PlatformPushNotifications({
           }}
         >
           <div className="push-form-field">
+            <label htmlFor="push-business">{L.business} *</label>
+            <select
+              id="push-business"
+              className="push-input"
+              value={businessSlug}
+              onChange={(event) => {
+                setBusinessSlug(event.target.value);
+                setOwnersOnly(false);
+              }}
+              disabled={sending || busy}
+              required
+            >
+              <option value="" disabled>
+                {L.selectBusiness}
+              </option>
+              {businesses.map((item) => (
+                <option key={item.id} value={item.slug}>
+                  {item.name}
+                </option>
+              ))}
+              <option value="*">{L.allDevices}</option>
+            </select>
+          </div>
+
+          {business && (
+            <div className="push-form-field">
+              <label htmlFor="push-recipients">{L.recipients}</label>
+              <select
+                id="push-recipients"
+                className="push-input"
+                value={ownersOnly ? "owner" : "all"}
+                onChange={(event) =>
+                  setOwnersOnly(event.target.value === "owner")
+                }
+                disabled={sending || busy}
+              >
+                <option value="all">{L.allUsers}</option>
+                <option value="owner">{L.ownerOnly}</option>
+              </select>
+            </div>
+          )}
+
+          <div className="push-form-field">
             <label htmlFor="push-title">{L.titleLabel} *</label>
             <input
               id="push-title"
@@ -505,7 +536,7 @@ export function PlatformPushNotifications({
               onChange={(e) => setTitle(e.target.value)}
               placeholder={L.titlePlaceholder}
               required
-              autoFocus
+              disabled={sending}
             />
           </div>
 
@@ -519,6 +550,7 @@ export function PlatformPushNotifications({
               onChange={(e) => setMessage(e.target.value)}
               placeholder={L.messagePlaceholder}
               required
+              disabled={sending}
             />
           </div>
 
@@ -530,6 +562,7 @@ export function PlatformPushNotifications({
                   type="button"
                   className={`priority-toggle-btn ${priority === "normal" ? "active" : ""}`}
                   onClick={() => setPriority("normal")}
+                  disabled={sending}
                 >
                   {L.normal}
                 </button>
@@ -537,6 +570,7 @@ export function PlatformPushNotifications({
                   type="button"
                   className={`priority-toggle-btn urgent ${priority === "urgent" ? "active" : ""}`}
                   onClick={() => setPriority("urgent")}
+                  disabled={sending}
                 >
                   <span className="urgent-dot" />
                   {L.urgent}
@@ -546,7 +580,13 @@ export function PlatformPushNotifications({
             <div className="push-form-field half push-send-field">
               <button
                 type="submit"
-                disabled={sending || !title.trim() || !message.trim()}
+                disabled={
+                  busy ||
+                  sending ||
+                  (!business && businessSlug !== "*") ||
+                  !title.trim() ||
+                  !message.trim()
+                }
                 className="button primary push-send-btn"
               >
                 <Send size={15} />
@@ -555,6 +595,12 @@ export function PlatformPushNotifications({
             </div>
           </div>
         </form>
+
+        {sendError && (
+          <div className="error-box" role="alert">
+            {sendError}
+          </div>
+        )}
 
         {/* Success Alert */}
         {successMsg && (
@@ -669,6 +715,7 @@ export function PlatformPushNotifications({
               type="button"
               className="text-button small-text-btn"
               onClick={clearHistory}
+              disabled={sending}
             >
               <Trash2 size={13} />
               <span>{L.clearHistory}</span>
@@ -704,6 +751,7 @@ export function PlatformPushNotifications({
                   </div>
                   <p>{entry.message}</p>
                   <div className="push-history-meta">
+                    <span>{entry.audience}</span>
                     <span>
                       {L.deliveredTo} {entry.deliveredTo} {L.devices_suffix}
                     </span>

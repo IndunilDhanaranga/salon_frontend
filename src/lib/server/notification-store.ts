@@ -47,9 +47,16 @@ export interface ServerBroadcastMessage {
   priority: "normal" | "urgent";
   category?: string;
   targetAudience?: string;
+  tenantSlug?: string;
+  ownerUserIds?: string[];
   targetView?: string;
   sentBy: string;
   sentAt: string;
+}
+
+export interface PushRecipient {
+  userId: string;
+  platformAdmin: boolean;
 }
 
 /** Stored Web Push subscription per device */
@@ -57,6 +64,8 @@ export interface PushSubscriptionRecord {
   deviceId: string;
   subscription: object;
   subscribedAt: string;
+  recipient?: PushRecipient;
+  renewalToken?: string;
 }
 
 interface StoreData {
@@ -207,11 +216,18 @@ export async function getServerBroadcasts(
 export async function addPushSubscription(
   deviceId: string,
   subscription: object,
+  attribution?: Pick<PushSubscriptionRecord, "recipient" | "renewalToken">,
 ): Promise<void> {
+  const record: PushSubscriptionRecord = {
+    deviceId,
+    subscription,
+    subscribedAt: new Date().toISOString(),
+    ...attribution,
+  };
   if (useNotificationBackend()) {
     await notificationBackend("subscriptions", "POST", {
       key: deviceId,
-      value: { deviceId, subscription, subscribedAt: new Date().toISOString() },
+      value: record,
     });
     return;
   }
@@ -219,11 +235,6 @@ export async function addPushSubscription(
   const existingIdx = memoryStore.pushSubscriptions.findIndex(
     (s) => s.deviceId === deviceId,
   );
-  const record: PushSubscriptionRecord = {
-    deviceId,
-    subscription,
-    subscribedAt: new Date().toISOString(),
-  };
   if (existingIdx >= 0) {
     memoryStore.pushSubscriptions[existingIdx] = record;
   } else {
@@ -276,19 +287,31 @@ export interface PushPayload {
   targetView?: string;
 }
 
-/**
- * Sends a real OS-level Web Push notification to ALL registered devices.
- * Works even when the browser is closed, in background, or screen is locked.
- * Compatible with: Android Chrome, Windows Chrome/Edge/Firefox,
- * macOS Chrome/Edge/Firefox/Safari 16+, iOS 16.4+ (PWA installed).
- */
-export async function broadcastWebPush(payload: PushPayload): Promise<{
-  sent: number;
-  failed: number;
-}> {
+export async function getBroadcastSubscriptions(
+  userIds?: string[],
+  platformAdminsOnly = false,
+) {
+  const users = userIds ? new Set(userIds) : null;
   const subscriptions = await getPushSubscriptions();
-  if (!subscriptions.length || !vapidPublicKey || !vapidPrivateKey) {
-    return { sent: 0, failed: 0 };
+  subscriptions.sort((a, b) =>
+    (b.subscribedAt ?? "").localeCompare(a.subscribedAt ?? ""),
+  );
+  const endpoints = new Set<string>();
+  return subscriptions.filter(({ recipient, subscription }) => {
+    const { endpoint } = subscription as webpush.PushSubscription;
+    if (!endpoint || endpoints.has(endpoint)) return false;
+    endpoints.add(endpoint);
+    if (users) return !!recipient && users.has(recipient.userId);
+    return !platformAdminsOnly || recipient?.platformAdmin;
+  });
+}
+
+export async function broadcastWebPush(
+  payload: PushPayload,
+  subscriptions: PushSubscriptionRecord[],
+): Promise<{ sent: number; failed: number }> {
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    return { sent: 0, failed: subscriptions.length };
   }
 
   const pushData = JSON.stringify({

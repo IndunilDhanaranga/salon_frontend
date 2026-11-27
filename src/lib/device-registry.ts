@@ -363,15 +363,6 @@ export async function subscribeToWebPush(
 
     // 5. Send subscription to server
     const deviceId = getOrCreateDeviceId();
-    // CacheStorage is shared with the worker, which cannot read localStorage
-    // when the app is closed and the browser rotates its push endpoint.
-    if ("caches" in window) {
-      const cache = await caches.open("salon-push-state-v1");
-      await cache.put(
-        "/__salon-push-context",
-        new Response(JSON.stringify({ deviceId, vapidPublicKey })),
-      );
-    }
     const response = await fetch("/api/notifications/subscribe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -382,6 +373,18 @@ export async function subscribeToWebPush(
       }),
     });
     if (!response.ok) return "pending";
+
+    // The worker uses this context to renew the same subscription while signed out.
+    if ("caches" in window) {
+      const { renewalToken } = await response.json().catch(() => ({}));
+      const cache = await caches.open("salon-push-state-v1");
+      await cache.put(
+        "/__salon-push-context",
+        new Response(
+          JSON.stringify({ deviceId, vapidPublicKey, renewalToken }),
+        ),
+      );
+    }
 
     // 6. Register device record (updates pushPermission to "granted")
     registerCurrentDevice(user, tenantSlug);

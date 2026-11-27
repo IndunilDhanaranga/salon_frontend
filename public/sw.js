@@ -110,7 +110,8 @@ async function syncPushSubscription() {
   const cache = await caches.open("salon-push-state-v1");
   const contextResponse = await cache.match("/__salon-push-context");
   if (!contextResponse) return; // Older installs recover on their next app visit.
-  const { deviceId, vapidPublicKey } = await contextResponse.json();
+  const { deviceId, vapidPublicKey, renewalToken } =
+    await contextResponse.json();
   if (!deviceId) return;
 
   let subscription = await self.registration.pushManager.getSubscription();
@@ -131,6 +132,7 @@ async function syncPushSubscription() {
       deviceId,
       subscription: subscription.toJSON(),
       action: "resubscribe",
+      renewalToken,
     }),
   });
   if (!response.ok) throw new Error("Failed to save renewed push subscription");

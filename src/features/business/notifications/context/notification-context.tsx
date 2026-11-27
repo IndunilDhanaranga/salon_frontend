@@ -12,9 +12,7 @@ import type { Appointment, Order, PayrollRun, Tenant } from "@/lib/types";
 import type { WorkspaceData } from "@/features/business/hooks/use-business-data";
 import { useTranslation } from "@/lib/i18n";
 import {
-  registerCurrentDevice,
   playFacebookNotificationSound,
-  setupAutoPushPermission,
   subscribeToWebPush,
 } from "@/lib/device-registry";
 import type {
@@ -135,22 +133,9 @@ export function NotificationProvider({
     }
   }, [currentUser, language, onView, tenant.slug]);
 
-  // Auto-setup: register SW + subscribe on every device on page load
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      // Always register device (shows in admin panel immediately)
-      registerCurrentDevice(currentUser, tenant.slug);
-
-      // Set current permission state
-      if ("Notification" in window) {
-        setPushPermission(Notification.permission);
-      }
-
-      // setupAutoPushPermission: registers SW immediately, requests permission
-      // on mount (desktop) or first user gesture (mobile/Safari)
-      return setupAutoPushPermission(currentUser, tenant.slug);
-    }
-  }, [currentUser, tenant.slug]);
+    if ("Notification" in window) setPushPermission(Notification.permission);
+  }, []);
 
   // Listen for push notification clicks from the Service Worker
   useEffect(() => {
@@ -242,50 +227,12 @@ export function NotificationProvider({
         } catch {
           // Ignore invalid payload
         }
-      } else if (
-        event.key === "salon_platform_push_broadcast" &&
-        event.newValue
-      ) {
-        try {
-          const p = JSON.parse(event.newValue);
-          if (p && p.title) {
-            const notifItem: InAppNotification = {
-              id: p.id || `push-${Date.now()}`,
-              type: "system",
-              title: p.title,
-              message: p.message,
-              timestamp: p.sentAt || new Date().toISOString(),
-              read: false,
-              sender: {
-                name: p.sentBy || "Platform Admin",
-                role: "Super Admin",
-              },
-              isBroadcast: true,
-              priority: p.priority || "normal",
-            };
-            setBroadcastNotifications((prev) => {
-              if (prev.some((item) => item.id === notifItem.id)) return prev;
-              return [notifItem, ...prev];
-            });
-            playFacebookNotificationSound();
-            triggerBrowserPush(
-              notifItem.title,
-              notifItem.message,
-              undefined,
-              onView,
-            );
-            setActiveToast(notifItem);
-          }
-        } catch {
-          // Ignore payload parse error
-        }
       }
     };
     window.addEventListener("storage", handleStorage);
 
     // Handle real-time BroadcastChannel messages
     let channel: BroadcastChannel | null = null;
-    let platformChannel: BroadcastChannel | null = null;
 
     if ("BroadcastChannel" in window) {
       try {
@@ -309,39 +256,6 @@ export function NotificationProvider({
             setActiveToast(payload);
           }
         };
-
-        platformChannel = new BroadcastChannel("salon_platform_push");
-        platformChannel.onmessage = (event) => {
-          const p = event.data;
-          if (p && p.title) {
-            const notifItem: InAppNotification = {
-              id: p.id || `push-${Date.now()}`,
-              type: "system",
-              title: p.title,
-              message: p.message,
-              timestamp: p.sentAt || new Date().toISOString(),
-              read: false,
-              sender: {
-                name: p.sentBy || "Platform Admin",
-                role: "Super Admin",
-              },
-              isBroadcast: true,
-              priority: p.priority || "normal",
-            };
-            setBroadcastNotifications((prev) => {
-              if (prev.some((item) => item.id === notifItem.id)) return prev;
-              return [notifItem, ...prev];
-            });
-            playFacebookNotificationSound();
-            triggerBrowserPush(
-              notifItem.title,
-              notifItem.message,
-              undefined,
-              onView,
-            );
-            setActiveToast(notifItem);
-          }
-        };
       } catch {
         // BroadcastChannel creation error fallback
       }
@@ -352,26 +266,25 @@ export function NotificationProvider({
       if (channel) {
         channel.close();
       }
-      if (platformChannel) {
-        platformChannel.close();
-      }
     };
   }, [broadcastStorageKey, tenant.slug, onView]);
 
-  // 2B. Central Server Broadcast Sync: Ensures iPhones, iPads, MacBooks, and remote PCs all receive alerts
+  // Load authorized in-app history, then keep it current for open tabs.
   useEffect(() => {
-    let lastSync = new Date(Date.now() - 60000).toISOString();
+    const controller = new AbortController();
+    const recentSince = Date.now() - 60000;
+    let lastSync = "";
+    const receivedIds = new Set<string>();
 
     const syncServerBroadcasts = async () => {
       try {
         const res = await fetch(
-          `/api/notifications/broadcast?since=${encodeURIComponent(lastSync)}`,
-          { cache: "no-store" },
+          `/api/notifications/broadcast?tenant=${encodeURIComponent(tenant.slug)}&since=${encodeURIComponent(lastSync)}`,
+          { cache: "no-store", signal: controller.signal },
         );
-        if (res.ok) {
+        if (res.ok && !controller.signal.aborted) {
           const json = await res.json();
           if (Array.isArray(json.broadcasts) && json.broadcasts.length > 0) {
-            lastSync = new Date().toISOString();
             json.broadcasts.forEach(
               (b: {
                 id: string;
@@ -381,8 +294,12 @@ export function NotificationProvider({
                 sentBy: string;
                 priority?: "normal" | "urgent";
                 category?: string;
+                tenantSlug?: string;
                 targetView?: string;
               }) => {
+                if (b.sentAt > lastSync) lastSync = b.sentAt;
+                if (receivedIds.has(b.id)) return;
+                receivedIds.add(b.id);
                 const notifItem: InAppNotification = {
                   id: b.id,
                   type: (b.category as any) || "system",
@@ -400,13 +317,16 @@ export function NotificationProvider({
                     return prev;
                   return [notifItem, ...prev];
                 });
+                if (Date.parse(b.sentAt) < recentSince) return;
                 playFacebookNotificationSound();
-                triggerBrowserPush(
-                  notifItem.title,
-                  notifItem.message,
-                  notifItem.targetView,
-                  onView,
-                );
+                if (!b.tenantSlug) {
+                  triggerBrowserPush(
+                    notifItem.title,
+                    notifItem.message,
+                    notifItem.targetView,
+                    onView,
+                  );
+                }
                 setActiveToast(notifItem);
               },
             );
@@ -418,14 +338,16 @@ export function NotificationProvider({
     };
 
     const interval = setInterval(syncServerBroadcasts, 8000);
+    void syncServerBroadcasts();
     const onFocus = () => void syncServerBroadcasts();
     window.addEventListener("focus", onFocus);
 
     return () => {
+      controller.abort();
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
     };
-  }, [onView]);
+  }, [onView, tenant.slug]);
 
   // 3. Generate smart operational notifications from live tenant business data
   const operationalNotifications = useMemo<InAppNotification[]>(() => {
@@ -762,6 +684,7 @@ export function NotificationProvider({
           message: newBroadcast.message,
           priority: newBroadcast.priority,
           category: newBroadcast.type,
+          tenantSlug: tenant.slug,
           targetAudience: newBroadcast.audience,
           targetView: newBroadcast.targetView,
           sentBy: newBroadcast.sender?.name || "Salon Team",

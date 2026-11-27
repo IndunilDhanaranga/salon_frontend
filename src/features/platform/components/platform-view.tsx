@@ -92,8 +92,7 @@ export function PlatformView({
           },
           notifications: {
             title: "පුෂ් දැනුම්දීම් කේන්ද්‍රය",
-            subtitle:
-              "පද්ධතියට අවම වශයෙන් එක් වරක් ප්‍රවේශ වූ සියලුම උපාංග වෙත ක්ෂණික පණිවිඩ යවන්න.",
+            subtitle: "ව්‍යාපාරය සහ ලබන්නන් තෝරා දැනුම්දීම් යවන්න.",
           },
         }
       : {
@@ -139,7 +138,7 @@ export function PlatformView({
           notifications: {
             title: "Push Notification Center",
             subtitle:
-              "Send instant push notifications to every device that has logged into the system at least once.",
+              "Send push notifications to selected businesses and recipients.",
           },
         };
 
@@ -262,7 +261,8 @@ export function PlatformView({
 
           {tab === "notifications" && (
             <PlatformPushNotifications
-              senderName={session.user.name}
+              senderId={session.user.id}
+              businesses={p.data?.tenants ?? []}
               busy={busy}
             />
           )}

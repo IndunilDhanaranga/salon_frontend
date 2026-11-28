@@ -270,7 +270,7 @@ export function SubscriptionRenewalForm({
       if (!selectedPlan) {
         throw new Error(
           language === "si"
-            ? "à¶šà¶»à·”à¶«à·à¶šà¶» à¶´à·à¶šà·šà¶¢à¶ºà¶šà·Š à¶­à·à¶»à¶±à·Šà¶±."
+            ? "සේවාව අලුත් කර ගැනීම සදහා පැකේජය තෝරන්න"
             : "Choose a package for your renewal.",
         );
       }
@@ -473,7 +473,7 @@ export function SubscriptionRenewalForm({
             </div>
           )}
           <label className="renewal-plan-field">
-            {language === "si" ? "à¶´à·à¶šà·šà¶¢à¶º" : "Choose a package"}
+            {language === "si" ? "පැකේජය තෝරන්න" : "Choose a package"}
             {paymentPurpose === "branch_addition" && (
               <strong className="renewal-current-plan">
                 {selectedPlan?.name ?? subscription.plan_name}
@@ -499,7 +499,7 @@ export function SubscriptionRenewalForm({
               ) : (
                 <option value="">
                   {language === "si"
-                    ? "à¶´à·à¶šà·šà¶¢ à¶±à·à¶­"
+                    ? "තවමත් පැකේජයන් එක්කර නොමැත­"
                     : "No packages available"}
                 </option>
               )}

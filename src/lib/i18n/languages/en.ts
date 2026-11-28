@@ -83,6 +83,7 @@ export const en: TranslationDictionary = {
     reports: "Reports",
     branches: "Branches",
     access: "Roles & access",
+    whatsappBooking: "WhatsApp bookings",
     subscription: "Subscription",
     takeTour: "Take a tour",
     workspaceDetails: "Workspace details",
@@ -163,6 +164,12 @@ export const en: TranslationDictionary = {
       title: "A role for everyone.",
       description: "Decide who can see and manage your business.",
     },
+    whatsapp: {
+      label: "APPOINTMENTS ON WHATSAPP",
+      title: "Let customers book in chat.",
+      description:
+        "Connect your WhatsApp Business number to accept guided appointment bookings.",
+    },
     workspace: {
       label: "YOUR SPACE TO GROW",
       title: "Made for your business.",
@@ -178,6 +185,30 @@ export const en: TranslationDictionary = {
     printReceipt: "Print receipt",
     recordPayment: "Record payment",
     markPaid: "Mark as paid",
+  },
+  whatsappBooking: {
+    title: "Connect WhatsApp Business",
+    connectInstructions:
+      "Add the WhatsApp Business Platform IDs and a permanent access token from your Meta app. The token is encrypted before it is stored.",
+    wabaId: "WhatsApp Business Account ID",
+    phoneNumberId: "Phone number ID",
+    accessToken: "Permanent access token",
+    tokenHint:
+      "Leave blank to keep the saved token. Only paste a token from a trusted Meta system user.",
+    duration: "Default appointment length (minutes)",
+    openingTime: "Booking opens at",
+    closingTime: "Booking closes at",
+    enabled: "Accept appointment bookings on WhatsApp",
+    webhookUrl: "Webhook callback URL",
+    webhookHelp:
+      "Add this callback in your Meta app, verify the token on the server, then subscribe to the messages webhook field.",
+    verifyStatus: "Server webhook verification is configured",
+    save: "Save WhatsApp settings",
+    saved: "WhatsApp settings saved.",
+    copy: "Copy URL",
+    copied: "Copied",
+    connected: "Connection configured",
+    disconnected: "Not connected",
   },
   status: {
     booked: "Booked",

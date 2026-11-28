@@ -83,6 +83,7 @@ export const si: TranslationDictionary = {
     reports: "වාර්තා සහ විශ්ලේෂණ",
     branches: "ශාඛා",
     access: "භූමිකා සහ ප්‍රවේශ",
+    whatsappBooking: "WhatsApp වෙන්කිරීම්",
     subscription: "දායකත්ව",
     takeTour: "පද්ධති චාරිකාව",
     workspaceDetails: "වැඩබිම් විස්තර",
@@ -162,6 +163,12 @@ export const si: TranslationDictionary = {
       title: "සෑම අයෙකුටම ගැළපෙන භූමිකාවක්.",
       description: "ඔබේ ව්‍යාපාරයේ විස්තර බැලීමට සහ කළමනාකරණයට අවසර දෙන්න.",
     },
+    whatsapp: {
+      label: "WHATSAPP හරහා වෙන්කිරීම්",
+      title: "චැට් එකෙන් වෙන්කිරීම් ලබාගන්න.",
+      description:
+        "මාර්ගෝපදේශිත වෙන්කිරීම් සඳහා ඔබේ WhatsApp Business අංකය සම්බන්ධ කරන්න.",
+    },
     workspace: {
       label: "දියුණුව සඳහා ඔබේ වැඩබිම",
       title: "ඔබේ ව්‍යාපාරය වෙනුවෙන්මයි.",
@@ -177,6 +184,30 @@ export const si: TranslationDictionary = {
     printReceipt: "රිසිට්පත මුද්‍රණය",
     recordPayment: "ගෙවීම් සටහන් කරන්න",
     markPaid: "ගෙවූ බව සලකුණු කරන්න",
+  },
+  whatsappBooking: {
+    title: "WhatsApp Business සම්බන්ධ කරන්න",
+    connectInstructions:
+      "ඔබේ Meta යෙදුමෙන් WhatsApp Business Platform ID සහ ස්ථිර ප්‍රවේශ ටෝකනය එක් කරන්න. ටෝකනය සුරැකීමට පෙර සංකේතනය කරයි.",
+    wabaId: "WhatsApp Business ගිණුම් ID",
+    phoneNumberId: "දුරකථන අංක ID",
+    accessToken: "ස්ථිර ප්‍රවේශ ටෝකනය",
+    tokenHint:
+      "සුරැකි ටෝකනය තබා ගැනීමට හිස්ව තබන්න. විශ්වාසදායක Meta system user ටෝකනයක් පමණක් එක් කරන්න.",
+    duration: "පෙරනිමි වෙන්කිරීමේ කාලය (මිනිත්තු)",
+    openingTime: "වෙන්කිරීම් ආරම්භ වන වේලාව",
+    closingTime: "වෙන්කිරීම් අවසන් වන වේලාව",
+    enabled: "WhatsApp හරහා වෙන්කිරීම් ලබාගන්න",
+    webhookUrl: "Webhook callback URL",
+    webhookHelp:
+      "මෙම URL එක Meta යෙදුමට එක් කර, සේවාදායකයේ verification token සකසා messages webhook field එකට subscribe වන්න.",
+    verifyStatus: "සේවාදායකයේ webhook verification සකසා ඇත",
+    save: "WhatsApp සැකසුම් සුරකින්න",
+    saved: "WhatsApp සැකසුම් සුරැකිණි.",
+    copy: "URL පිටපත් කරන්න",
+    copied: "පිටපත් කළා",
+    connected: "සම්බන්ධතාව සකසා ඇත",
+    disconnected: "සම්බන්ධ කර නැත",
   },
   status: {
     booked: "වෙන්කර ඇත",

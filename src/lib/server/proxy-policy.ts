@@ -47,6 +47,11 @@ export const ENDPOINTS: Array<{
   },
   { pattern: /^subscription$/, methods: ["GET"], tenant: true },
   {
+    pattern: /^whatsapp-booking\/settings$/,
+    methods: ["GET", "PUT"],
+    tenant: true,
+  },
+  {
     pattern: /^subscription\/renewal$/,
     methods: ["GET", "POST"],
     tenant: true,

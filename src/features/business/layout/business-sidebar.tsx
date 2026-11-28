@@ -57,6 +57,7 @@ export function BusinessSidebar({
     payroll: t.nav.payroll,
     reports: t.nav.reports ?? "Reports",
     access: t.nav.access,
+    whatsapp: t.nav.whatsappBooking,
   };
 
   function selectView(value: View) {

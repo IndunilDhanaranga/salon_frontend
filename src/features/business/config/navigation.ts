@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Coins,
   CreditCard,
+  MessageCircle,
 } from "lucide-react";
 
 export type View =
@@ -26,6 +27,7 @@ export type View =
   | "deductions"
   | "payroll"
   | "access"
+  | "whatsapp"
   | "subscription"
   | "workspace";
 
@@ -41,6 +43,7 @@ export const viewPermissions: Partial<Record<View, string>> = {
   deductions: "deductions.view",
   payroll: "payroll.view",
   access: "access.manage",
+  whatsapp: "access.manage",
 };
 
 export const BUSINESS_NAV_ITEMS = [
@@ -108,6 +111,12 @@ export const BUSINESS_NAV_ITEMS = [
     id: "access" as View,
     name: "Roles & access",
     icon: ShieldCheck,
+    permission: "access.manage",
+  },
+  {
+    id: "whatsapp" as View,
+    name: "WhatsApp bookings",
+    icon: MessageCircle,
     permission: "access.manage",
   },
 ] as const;
@@ -196,6 +205,12 @@ export const viewTitles: Record<
     label: "THE RIGHT ACCESS",
     title: "A role for everyone.",
     description: "Decide who can see and manage your business.",
+  },
+  whatsapp: {
+    label: "APPOINTMENTS ON WHATSAPP",
+    title: "Let customers book in chat.",
+    description:
+      "Connect your WhatsApp Business number to accept guided appointment bookings.",
   },
   workspace: {
     label: "YOUR SPACE TO GROW",

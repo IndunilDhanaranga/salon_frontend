@@ -77,6 +77,7 @@ export interface TranslationDictionary {
     reports: string;
     branches: string;
     access: string;
+    whatsappBooking: string;
     subscription: string;
     takeTour: string;
     workspaceDetails: string;
@@ -148,6 +149,11 @@ export interface TranslationDictionary {
       title: string;
       description: string;
     };
+    whatsapp: {
+      label: string;
+      title: string;
+      description: string;
+    };
     subscription: {
       label: string;
       title: string;
@@ -168,6 +174,27 @@ export interface TranslationDictionary {
     printReceipt: string;
     recordPayment: string;
     markPaid: string;
+  };
+  whatsappBooking: {
+    title: string;
+    connectInstructions: string;
+    wabaId: string;
+    phoneNumberId: string;
+    accessToken: string;
+    tokenHint: string;
+    duration: string;
+    openingTime: string;
+    closingTime: string;
+    enabled: string;
+    webhookUrl: string;
+    webhookHelp: string;
+    verifyStatus: string;
+    save: string;
+    saved: string;
+    copy: string;
+    copied: string;
+    connected: string;
+    disconnected: string;
   };
   status: {
     booked: string;

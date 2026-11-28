@@ -1,7 +1,7 @@
 type ValidationErrors = Record<string, string[]>;
 
 export interface ApiOptions {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   tenant?: string;
   branch?: string;

@@ -1500,6 +1500,123 @@ dd {
 @keyframes name-suggestion-spin {
   to { transform: translateY(-50%) rotate(360deg); }
 }
+.whatsapp-booking-panel {
+  padding: clamp(20px, 4vw, 34px);
+}
+.whatsapp-booking-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 850px;
+  margin-bottom: 26px;
+}
+.whatsapp-booking-icon {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #e8f4ec;
+  color: #16804a;
+}
+.whatsapp-booking-heading h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(19px, 3vw, 25px);
+}
+.whatsapp-booking-heading p,
+.whatsapp-webhook-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.whatsapp-booking-status {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+}
+.whatsapp-booking-form {
+  display: grid;
+  gap: 22px;
+}
+.whatsapp-booking-form .form-grid {
+  gap: 0 16px;
+}
+.whatsapp-token-field {
+  grid-column: 1 / -1;
+}
+.whatsapp-enabled-toggle {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-subtle, #f5f3ef);
+}
+.whatsapp-webhook-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 14px 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle, #f5f3ef);
+}
+.whatsapp-webhook-card strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+.whatsapp-webhook-card code {
+  display: block;
+  margin-top: 10px;
+  padding: 9px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font-size: 12px;
+}
+.webhook-readiness {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 12px;
+}
+.webhook-readiness.ready {
+  color: var(--pine);
+}
+.webhook-readiness.needs-config {
+  color: var(--danger);
+}
+.whatsapp-booking-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 600px) {
+  .whatsapp-booking-heading {
+    gap: 12px;
+  }
+  .whatsapp-booking-icon {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 12px;
+  }
+  .whatsapp-webhook-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .whatsapp-webhook-card > .button {
+    justify-self: start;
+  }
+  .whatsapp-booking-actions > .button {
+    width: 100%;
+    justify-content: center;
+  }
+}
 .permissions-fieldset {
   border: 1px solid var(--line);
   border-radius: 6px;

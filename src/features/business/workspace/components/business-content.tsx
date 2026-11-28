@@ -17,6 +17,7 @@ import { SubscriptionLockScreen } from "@/features/business/subscription/compone
 import { BusinessReportsView } from "@/features/business/reports/components/business-reports-view";
 import { DeductionsView } from "@/features/business/deductions/components/deductions-view";
 import { BranchesView } from "@/features/business/branches/components/branches-view";
+import { WhatsAppBookingView } from "@/features/business/whatsapp/components/whatsapp-booking-view";
 
 type Props = {
   workspace: ReturnType<typeof useWorkspace>;
@@ -104,6 +105,8 @@ export function BusinessContent({ workspace: w, tenant, session }: Props) {
     return <BusinessReportsView tenant={tenant} />;
   if (w.view === "access" && can("access.manage"))
     return <AccessView tenant={tenant} currentUserId={session.user.id} />;
+  if (w.view === "whatsapp" && can("access.manage"))
+    return <WhatsAppBookingView tenant={tenant} />;
   if (w.view === "workspace")
     return (
       <WorkspaceDetails tenant={tenant} onAccess={() => w.setView("access")} />

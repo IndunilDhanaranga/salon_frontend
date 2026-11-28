@@ -1672,6 +1672,15 @@ dd {
 .bill-line > div {
   flex: 1;
 }
+.bill-unit-price-label {
+  width: 112px;
+  margin: 0;
+  flex: 0 0 auto;
+}
+.bill-unit-price-label input {
+  min-height: 35px;
+  padding: 8px;
+}
 .bill-line > strong {
   min-width: 100px;
   text-align: right;
@@ -2383,11 +2392,22 @@ dd {
   }
   .bill-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, 112px);
     gap: 12px;
   }
   .bill-line > div:first-child {
     grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .bill-unit-price-label {
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+  }
+  .bill-unit-price-label input {
+    width: 100%;
     min-width: 0;
   }
   .bill-line > .pos-quantity {
@@ -2396,13 +2416,14 @@ dd {
     justify-content: flex-start;
   }
   .bill-line > strong {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 3;
     font-size: 14px;
   }
   .bill-line > button {
     grid-column: 2;
     grid-row: 1;
+    justify-self: end;
   }
   .pos-checkout {
     position: sticky;

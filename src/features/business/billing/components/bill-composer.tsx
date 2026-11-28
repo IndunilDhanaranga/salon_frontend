@@ -69,6 +69,7 @@ export function BillComposer({
           items: lines.map((line) => ({
             catalog_item_id: line.id,
             quantity: line.quantity,
+            unit_price_minor: line.unitPriceMinor,
           })),
           status: paid ? "paid" : "unpaid",
           payment_method: paid ? paymentMethod : null,
@@ -184,6 +185,13 @@ export function BillComposer({
           catalog={catalog}
           currency={tenant.currency}
           busy={busy}
+          onPrice={(id, unitPriceMinor) =>
+            setLines((current) =>
+              current.map((line) =>
+                line.id === id ? { ...line, unitPriceMinor } : line,
+              ),
+            )
+          }
           onQuantity={(id, quantity) =>
             setLines((current) =>
               current.map((line) =>

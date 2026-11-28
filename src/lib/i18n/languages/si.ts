@@ -410,9 +410,10 @@ export const si: TranslationDictionary = {
     newToSalon: "සැලෝන් පද්ධතියට අලුත්ද?",
   },
   languageModal: {
+    label: "භාෂාව",
     title: "ඔබ කැමති භාෂාව කුමක්ද?",
     subtitle:
-      "ඔබ කැමති භාෂාව තෝරාගන්න. මෙය ඉහළ මෙනුවෙන් (Navbar) ඕනෑම වේලාවක වෙනස් කළ හැක.",
+      "ඔබ කැමති භාෂාව තෝරන්න. ජංගම මෙනුවෙන් හෝ පරිගණකයේ ඉහළ තීරුවෙන් එය වෙනස් කළ හැක.",
     english: "English",
     englishDesc: "Use workspace in English",
     sinhala: "සිංහල",

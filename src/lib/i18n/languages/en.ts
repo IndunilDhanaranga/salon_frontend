@@ -413,9 +413,10 @@ export const en: TranslationDictionary = {
     newToSalon: "New to Salon?",
   },
   languageModal: {
+    label: "Language",
     title: "Which language do you prefer?",
     subtitle:
-      "Select your preferred language. You can change this anytime from the top navigation bar.",
+      "Choose your display language. You can change it from the mobile menu or desktop top bar.",
     english: "English",
     englishDesc: "Default workspace language",
     sinhala: "සිංහල",

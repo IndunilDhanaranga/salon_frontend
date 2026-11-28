@@ -10,7 +10,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import type { Session } from "@/lib/types";
-import { useTranslation } from "@/lib/i18n";
+import { SidebarLanguageSelect, useTranslation } from "@/lib/i18n";
 import type { PlatformTab } from "../types";
 import { platformRoleLabel } from "../platform-format";
 import { PLATFORM_NAV_ITEMS } from "../config/navigation";
@@ -103,6 +103,8 @@ export function PlatformSidebar({
           </div>
           <span className="role-tag">{roleName}</span>
         </div>
+
+        <SidebarLanguageSelect />
 
         <nav
           className="platform-nav sidebar-scrollable-nav"

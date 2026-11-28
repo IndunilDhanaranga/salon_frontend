@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Globe, Sparkles } from "lucide-react";
 import { useTranslation } from "../i18n-context";
+import { translations } from "../index";
 import type { Language } from "../types";
 
 export function LanguagePreferenceModal() {
@@ -87,8 +88,7 @@ export function LanguagePreferenceModal() {
             lineHeight: 1.5,
           }}
         >
-          Select your preferred display language for the workspace. You can
-          change this anytime from the top navigation bar.
+          {translations.en.languageModal.subtitle}
           <br />
           <span
             style={{
@@ -98,8 +98,7 @@ export function LanguagePreferenceModal() {
               display: "inline-block",
             }}
           >
-            ඔබ කැමති භාෂාව තෝරාගන්න. මෙය ඉහළ මෙනුවෙන් (Navbar) ඕනෑම වේලාවක වෙනස්
-            කළ හැක.
+            {translations.si.languageModal.subtitle}
           </span>
         </p>
 

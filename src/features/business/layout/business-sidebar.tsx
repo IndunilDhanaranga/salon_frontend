@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import type { Session, Tenant } from "@/lib/types";
 import { initials } from "@/lib/format";
-import { useTranslation } from "@/lib/i18n";
+import { SidebarLanguageSelect, useTranslation } from "@/lib/i18n";
 import { canPermission } from "@/lib/access";
 import { BUSINESS_NAV_ITEMS, type View } from "../config/navigation";
 
@@ -129,6 +129,8 @@ export function BusinessSidebar({
             {t.shell.workspaceRole}
           </span>
         </div>
+
+        <SidebarLanguageSelect />
 
         {/* Scrollable Navigation Area */}
         <nav

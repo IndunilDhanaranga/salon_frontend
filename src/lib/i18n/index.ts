@@ -6,6 +6,7 @@ export * from "./types";
 export * from "./i18n-context";
 export { LanguagePreferenceModal } from "./components/language-modal";
 export { LanguageDropdown } from "./components/language-dropdown";
+export { SidebarLanguageSelect } from "./components/sidebar-language-select";
 
 export const translations: Record<Language, TranslationDictionary> = {
   en,

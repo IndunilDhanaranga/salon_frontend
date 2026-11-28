@@ -394,6 +394,7 @@ export interface TranslationDictionary {
     newToSalon: string;
   };
   languageModal: {
+    label: string;
     title: string;
     subtitle: string;
     english: string;

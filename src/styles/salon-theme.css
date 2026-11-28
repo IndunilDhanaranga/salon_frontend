@@ -283,15 +283,20 @@ textarea::placeholder {
 
 .drawer-close-button {
   display: none;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: var(--sidebar-surface);
-  border: 1px solid var(--sidebar-line);
+  background: transparent;
+  border: 0;
   color: var(--sidebar-text);
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.sidebar-language {
+  display: none;
 }
 
 .workspace-select {
@@ -1111,6 +1116,42 @@ textarea::placeholder {
 
   .drawer-close-button {
     display: flex;
+  }
+
+  .drawer-close-button:active {
+    background: var(--sidebar-hover);
+  }
+
+  .sidebar-language {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: 1fr minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin: 0 4px 10px;
+    color: var(--sidebar-text);
+  }
+
+  :is(.sidebar, .platform-sidebar):not(.is-open) .sidebar-language {
+    visibility: hidden;
+  }
+
+  .sidebar-language > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .sidebar-language select {
+    min-height: 44px;
+    padding: 6px 8px;
+    border: 1px solid var(--sidebar-line);
+    border-radius: 8px;
+    background: var(--sidebar-surface);
+    color: var(--sidebar-text);
+    color-scheme: dark;
+    font-size: 16px;
   }
 
   /* 3. Quick Actions Dock at Bottom (Image 1 Style - Minimal Icon-Only) */

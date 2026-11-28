@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 export {
   handleBackend as GET,
   handleBackend as POST,
+  handleBackend as PUT,
   handleBackend as PATCH,
   handleBackend as DELETE,
 };

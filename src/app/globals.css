@@ -3484,6 +3484,39 @@ dd {
   border: 1px solid rgba(36, 36, 33, 0.1);
 }
 
+.branch-payment-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid rgba(36, 36, 33, 0.16);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.branch-payment-notice p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.branch-payment-notice .button {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .branch-payment-notice {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .branch-payment-notice .button {
+    width: 100%;
+  }
+}
+
 .note-icon {
   color: #c98b2c;
   flex-shrink: 0;

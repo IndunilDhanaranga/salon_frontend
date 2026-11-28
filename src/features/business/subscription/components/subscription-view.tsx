@@ -314,7 +314,11 @@ export function SubscriptionView({ tenant }: { tenant: Tenant }) {
                 <div key={item.id} className="renewal-history-card">
                   <div className="renewal-history-header">
                     <div className="renewal-history-info">
-                      <span className="renewal-method-tag">Payment Slip</span>
+                      <span className="renewal-method-tag">
+                        {item.purpose === "branch_addition"
+                          ? `Branch fee (${item.branch_count ?? 0})`
+                          : "Payment Slip"}
+                      </span>
                       <strong>
                         {money(
                           item.amount_minor,

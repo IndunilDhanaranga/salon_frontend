@@ -55,6 +55,7 @@ export interface Subscription {
   included_branches?: number;
   price_per_additional_branch_minor?: number;
   active_branches_count?: number;
+  paid_additional_branches?: number;
   additional_branch_fee_minor?: number;
   total_price_minor?: number;
   currency: string;
@@ -82,6 +83,8 @@ export interface SubscriptionRenewal {
   subscription_id: string;
   plan_id?: string | null;
   plan?: Plan | null;
+  purpose?: "subscription" | "branch_addition";
+  branch_count?: number | null;
   payment_method: "bank_transfer" | "online_transfer";
   amount_minor: number;
   reference: string;

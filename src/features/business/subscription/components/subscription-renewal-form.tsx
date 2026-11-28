@@ -61,6 +61,24 @@ export function SubscriptionRenewalForm({
   const [selectedPlanId, setSelectedPlanId] = useState(
     subscription.plan_id ?? "",
   );
+  const [paymentPurpose, setPaymentPurpose] = useState<
+    "subscription" | "branch_addition"
+  >(() => {
+    const extraBranches = Math.max(
+      0,
+      (subscription.active_branches_count ?? 1) -
+        (subscription.included_branches ?? 1),
+    );
+    const unpaidBranches = Math.max(
+      0,
+      extraBranches - (subscription.paid_additional_branches ?? 0),
+    );
+    return subscription.status === "active" &&
+      subscription.plan_id &&
+      unpaidBranches > 0
+      ? "branch_addition"
+      : "subscription";
+  });
   const [paymentSettings, setPaymentSettings] =
     useState<PlatformPaymentSettings>(defaultBankDetails);
   const [reference, setReference] = useState("");
@@ -126,14 +144,53 @@ export function SubscriptionRenewalForm({
   const activeBranches = Math.max(1, subscription.active_branches_count ?? 1);
   const includedBranches = selectedPlan?.included_branches ?? 1;
   const extraBranches = Math.max(0, activeBranches - includedBranches);
+  const unpaidAdditionalBranches = Math.max(
+    0,
+    extraBranches - (subscription.paid_additional_branches ?? 0),
+  );
+  const periodEndsAt = Date.parse(subscription.current_period_end);
+  const remainingSeconds = Math.max(0, (periodEndsAt - Date.now()) / 1000);
+  const branchPaymentAmountMinor = selectedPlan
+    ? Math.max(
+        1,
+        Math.round(
+          unpaidAdditionalBranches *
+            (selectedPlan.price_per_additional_branch_minor ?? 0) *
+            (remainingSeconds / (30 * 86400)),
+        ),
+      )
+    : 0;
   const renewalAmountMinor = selectedPlan
     ? selectedPlan.price_minor +
-      extraBranches * (selectedPlan.price_per_additional_branch_minor ?? 0)
+      extraBranches *
+        (selectedPlan.price_per_additional_branch_minor ?? 0) *
+        (selectedPlan.billing_interval === "year" ? 12 : 1)
     : subscription.total_price_minor || subscription.price_minor || 0;
+  const branchFeesForBillingPeriod =
+    extraBranches *
+    (selectedPlan?.price_per_additional_branch_minor ?? 0) *
+    (selectedPlan?.billing_interval === "year" ? 12 : 1);
+  const canPayBranchSeparately =
+    subscription.status === "active" &&
+    Boolean(subscription.plan_id) &&
+    (selectedPlan?.price_per_additional_branch_minor ?? 0) > 0 &&
+    selectedPlan?.id === subscription.plan_id &&
+    periodEndsAt > Date.now() &&
+    unpaidAdditionalBranches > 0;
+  const paymentAmountMinor =
+    paymentPurpose === "branch_addition"
+      ? branchPaymentAmountMinor
+      : renewalAmountMinor;
 
   useEffect(() => {
-    if (selectedPlan) setAmount((renewalAmountMinor / 100).toFixed(2));
-  }, [renewalAmountMinor, selectedPlan]);
+    if (selectedPlan) setAmount((paymentAmountMinor / 100).toFixed(2));
+  }, [paymentAmountMinor, selectedPlan]);
+
+  useEffect(() => {
+    if (paymentPurpose === "branch_addition" && !canPayBranchSeparately) {
+      setPaymentPurpose("subscription");
+    }
+  }, [canPayBranchSeparately, paymentPurpose]);
 
   // Handle file selection (Slip image or PDF)
   function handleFile(file: File) {
@@ -232,6 +289,7 @@ export function SubscriptionRenewalForm({
           payment_method: "bank_transfer",
           amount_minor: amountMinor,
           plan_id: selectedPlan.id,
+          purpose: paymentPurpose,
           reference: reference.trim(),
           notes: compositeNotes,
           proof_url: slipDataUrl || undefined,
@@ -246,8 +304,8 @@ export function SubscriptionRenewalForm({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: `New Renewal Payment Slip: ${tenant.name}`,
-          message: `${tenant.name} submitted a payment slip for ${formattedAmount} (${selectedPlan.name}). Ref: ${reference.trim()}.`,
+          title: `${paymentPurpose === "branch_addition" ? "New Branch Payment" : "New Renewal Payment Slip"}: ${tenant.name}`,
+          message: `${tenant.name} submitted a ${paymentPurpose === "branch_addition" ? "branch payment" : "renewal payment"} slip for ${formattedAmount} (${selectedPlan.name}). Ref: ${reference.trim()}.`,
           priority: "urgent",
           category: "renewal_submitted",
           tenantSlug: tenant.slug,
@@ -264,8 +322,8 @@ export function SubscriptionRenewalForm({
         try {
           const ch = new BroadcastChannel("salon_platform_push");
           ch.postMessage({
-            title: `New Payment Slip Submitted: ${tenant.name}`,
-            message: `${tenant.name} uploaded a payment slip for ${formattedAmount}. Reference: ${reference.trim()}.`,
+            title: `${paymentPurpose === "branch_addition" ? "Branch Payment" : "Payment Slip"} Submitted: ${tenant.name}`,
+            message: `${tenant.name} uploaded a slip for ${formattedAmount}. Reference: ${reference.trim()}.`,
             sentBy: tenant.name,
             sentAt: new Date().toISOString(),
             priority: "urgent",
@@ -279,7 +337,9 @@ export function SubscriptionRenewalForm({
       setSuccess(
         language === "si"
           ? "ඔබගේ ගෙවීම් පත්‍රිකාව සහ ඉල්ලීම පරිපාලක සමාලෝචනය සඳහා සාර්ථකව යවන ලදී. පරිපාලක අනුමැතියෙන් පසු පැකේජය ස්වයංක්‍රීයව අලුත් වේ."
-          : "Your payment slip has been submitted successfully. Platform admin has received the notification. Once approved, your subscription will be auto-renewed immediately.",
+          : paymentPurpose === "branch_addition"
+            ? "Your prorated additional branch payment slip has been submitted. Admin approval will mark the added branches as paid for the rest of this package period without changing its expiry date."
+            : "Your payment slip has been submitted successfully. Platform admin has received the notification. Once approved, your selected package will be renewed.",
       );
 
       setReference("");
@@ -300,12 +360,16 @@ export function SubscriptionRenewalForm({
           <h2>
             {language === "si"
               ? "දායකත්වය නැවත අලුත් කිරීම සහ ගෙවීම් පත්‍රිකාව ඉදිරිපත් කිරීම"
-              : "Renew Subscription & Submit Payment Slip"}
+              : paymentPurpose === "branch_addition"
+                ? "Submit Additional Branch Payment"
+                : "Renew Subscription & Submit Payment Slip"}
           </h2>
           <p>
             {language === "si"
               ? "බැංකු තැන්පතු පත්‍රිකාව හෝ ඔන්ලයින් ගෙවීම් screenshot එක මෙහිදී ඉදිරිපත් කරන්න. පද්ධති පරිපාලක විසින් එය පරීක්ෂා කර අනුමත කළ වහාම ඔබගේ පැකේජය ස්වයංක්‍රීයව සක්‍රිය වේ."
-              : "Choose the package you want, then upload your bank deposit slip or transfer receipt. After your one-month free trial or a paid package period ends, you have a 7-day grace period to renew while keeping access. The platform administrator will verify your payment and activate the selected package."}
+              : paymentPurpose === "branch_addition"
+                ? "This separate payment covers added branches only through your current package expiry date. It is prorated and does not extend your package. At expiry, renew the package with all active branch fees included. Upload your slip for admin approval."
+                : "Choose the package you want, then upload your bank deposit slip or transfer receipt. After your one-month free trial or a paid package period ends, you have a 7-day grace period to renew while keeping access. The platform administrator will verify your payment and activate the selected package."}
           </p>
         </div>
       </div>
@@ -381,13 +445,49 @@ export function SubscriptionRenewalForm({
         )}
 
         <div className="form-grid">
+          {canPayBranchSeparately && (
+            <div className="renewal-purpose-field">
+              <span>Payment type</span>
+              <div className="renewal-purpose-options">
+                <button
+                  type="button"
+                  className={
+                    paymentPurpose === "branch_addition" ? "is-selected" : ""
+                  }
+                  aria-pressed={paymentPurpose === "branch_addition"}
+                  onClick={() => setPaymentPurpose("branch_addition")}
+                >
+                  Pay branch fee now
+                </button>
+                <button
+                  type="button"
+                  className={
+                    paymentPurpose === "subscription" ? "is-selected" : ""
+                  }
+                  aria-pressed={paymentPurpose === "subscription"}
+                  onClick={() => setPaymentPurpose("subscription")}
+                >
+                  Renew package
+                </button>
+              </div>
+            </div>
+          )}
           <label className="renewal-plan-field">
             {language === "si" ? "à¶´à·à¶šà·šà¶¢à¶º" : "Choose a package"}
+            {paymentPurpose === "branch_addition" && (
+              <strong className="renewal-current-plan">
+                {selectedPlan?.name ?? subscription.plan_name}
+              </strong>
+            )}
             <select
               value={selectedPlanId}
               onChange={(event) => setSelectedPlanId(event.target.value)}
               required
-              disabled={!plans.length}
+              disabled={!plans.length || paymentPurpose === "branch_addition"}
+              style={{
+                display:
+                  paymentPurpose === "branch_addition" ? "none" : undefined,
+              }}
             >
               {plans.length ? (
                 plans.map((plan) => (
@@ -404,17 +504,43 @@ export function SubscriptionRenewalForm({
                 </option>
               )}
             </select>
-            {selectedPlan && (
+            {selectedPlan && paymentPurpose === "subscription" && (
               <span className="cell-sub">
                 {activeBranches} active branch{activeBranches === 1 ? "" : "es"}
                 {extraBranches > 0 &&
                   ` · ${extraBranches} additional branch${extraBranches === 1 ? "" : "es"}`}
+                {extraBranches > 0 && (
+                  <>
+                    <br />
+                    Package{" "}
+                    {money(selectedPlan.price_minor, selectedPlan.currency)}
+                    {" + "}
+                    {money(
+                      branchFeesForBillingPeriod,
+                      selectedPlan.currency,
+                    )}{" "}
+                    additional branch fees
+                  </>
+                )}
+              </span>
+            )}
+            {selectedPlan && paymentPurpose === "branch_addition" && (
+              <span className="cell-sub">
+                {unpaidAdditionalBranches} additional branch
+                {unpaidAdditionalBranches === 1 ? "" : "es"} ·{" "}
+                {Math.ceil(remainingSeconds / 86400)} days remaining. This
+                payment covers the branch fee through the current package expiry
+                date.
               </span>
             )}
           </label>
           <label>
-            {language === "si" ? "ගෙවූ මුදල" : "Renewal Amount"} (
-            {selectedPlan?.currency ?? subscription.currency})
+            {language === "si"
+              ? "ගෙවූ මුදල"
+              : paymentPurpose === "branch_addition"
+                ? "Prorated Branch Payment"
+                : "Renewal Amount"}{" "}
+            ({selectedPlan?.currency ?? subscription.currency})
             <input
               type="number"
               min="1"
@@ -560,7 +686,9 @@ export function SubscriptionRenewalForm({
             <div>
               <span className="cell-sub">Access After Approval</span>
               <strong className="text-success">
-                +1 billing period after approval
+                {paymentPurpose === "branch_addition"
+                  ? "Paid through current expiry date"
+                  : "+1 billing period after approval"}
               </strong>
             </div>
           </div>
@@ -581,7 +709,9 @@ export function SubscriptionRenewalForm({
                 : "Submitting Slip…"
               : language === "si"
                 ? "ගෙවීම් පත්‍රිකාව යොමු කරන්න"
-                : "Send Payment Slip For Review"}
+                : paymentPurpose === "branch_addition"
+                  ? "Submit Branch Payment Slip"
+                  : "Send Payment Slip For Review"}
           </button>
         </div>
       </form>

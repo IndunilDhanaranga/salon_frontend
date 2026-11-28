@@ -33,11 +33,16 @@ import { canPermission } from "@/lib/access";
 type Props = {
   tenant: Tenant;
   onBranchChanged?: () => void;
+  onViewSubscription?: () => void;
 };
 
-export function BranchesView({ tenant, onBranchChanged }: Props) {
+export function BranchesView({
+  tenant,
+  onBranchChanged,
+  onViewSubscription,
+}: Props) {
   const api = useBranchApi();
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [subscription, setSubscription] = useState<Subscription | null>(
     tenant.subscription,
@@ -102,7 +107,28 @@ export function BranchesView({ tenant, onBranchChanged }: Props) {
   const basePriceMinor =
     subscription?.base_price_minor ?? subscription?.price_minor ?? 0;
   const totalAdditionalFeeMinor = extraBranches * extraBranchFeeMinor;
-  const totalMonthlyPriceMinor = basePriceMinor + totalAdditionalFeeMinor;
+  const intervalMultiplier = subscription?.billing_interval === "year" ? 12 : 1;
+  const billingPeriodLabel = intervalMultiplier === 12 ? "/year" : "/month";
+  const totalPackagePriceMinor =
+    basePriceMinor + totalAdditionalFeeMinor * intervalMultiplier;
+  const unpaidAdditionalBranches = Math.max(
+    0,
+    extraBranches - (subscription?.paid_additional_branches ?? 0),
+  );
+  const packageEndsAt = subscription
+    ? Date.parse(subscription.current_period_end)
+    : 0;
+  const remainingSeconds = Math.max(0, (packageEndsAt - Date.now()) / 1000);
+  const canPayBranchFeeNow =
+    subscription?.status === "active" &&
+    remainingSeconds > 0 &&
+    unpaidAdditionalBranches > 0 &&
+    extraBranchFeeMinor > 0;
+  const proratedBranchFeeMinor = Math.round(
+    unpaidAdditionalBranches *
+      extraBranchFeeMinor *
+      (remainingSeconds / (30 * 86400)),
+  );
 
   async function handleToggleActive(branch: Branch) {
     if (branch.is_main) return;
@@ -212,7 +238,7 @@ export function BranchesView({ tenant, onBranchChanged }: Props) {
             <span className="metric-label">{t.branches.basePlanPrice}</span>
             <span className="metric-value">
               {money(basePriceMinor, tenant.currency)}
-              <span className="metric-unit">/mo</span>
+              <span className="metric-unit">{billingPeriodLabel}</span>
             </span>
             <span className="metric-sub">
               {t.branches.includedBranches}: <strong>{includedBranches}</strong>
@@ -234,10 +260,14 @@ export function BranchesView({ tenant, onBranchChanged }: Props) {
           </div>
 
           <div className="pricing-metric-box highlight">
-            <span className="metric-label">{t.branches.totalMonthlyPrice}</span>
+            <span className="metric-label">
+              {language === "si"
+                ? t.branches.totalMonthlyPrice
+                : "Total package price"}
+            </span>
             <span className="metric-value total">
-              {money(totalMonthlyPriceMinor, tenant.currency)}
-              <span className="metric-unit">/mo</span>
+              {money(totalPackagePriceMinor, tenant.currency)}
+              <span className="metric-unit">{billingPeriodLabel}</span>
             </span>
             <span className="metric-sub highlight-text">
               {extraBranches > 0
@@ -256,6 +286,48 @@ export function BranchesView({ tenant, onBranchChanged }: Props) {
           </span>
         </div>
       </section>
+
+      {extraBranches > 0 && (
+        <section className="branch-payment-notice" aria-live="polite">
+          <div>
+            <strong>Additional branch fee</strong>
+            <p>
+              {canPayBranchFeeNow ? (
+                <>
+                  Pay {unpaidAdditionalBranches} new additional branch
+                  {unpaidAdditionalBranches === 1 ? "" : "es"} separately for
+                  the remaining {Math.ceil(remainingSeconds / 86400)} days (
+                  {money(proratedBranchFeeMinor, tenant.currency)}). Approval
+                  does not extend your package. At package renewal, the full
+                  package price plus all active branch fees will be due.
+                </>
+              ) : subscription?.status === "active" ? (
+                <>
+                  Additional branch fees are paid through this package period.
+                  At renewal, the package price includes all active branch fees
+                  ({money(totalAdditionalFeeMinor, tenant.currency)} / month).
+                </>
+              ) : (
+                <>
+                  Your package renewal amount includes the full package price
+                  plus fees for all {extraBranches} additional active branch
+                  {extraBranches === 1 ? "" : "es"} (
+                  {money(totalAdditionalFeeMinor, tenant.currency)} / month).
+                </>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="button primary"
+            onClick={onViewSubscription}
+          >
+            {canPayBranchFeeNow
+              ? "Pay branch fee now"
+              : "Open subscription payments"}
+          </button>
+        </section>
+      )}
 
       {/* View Header & Action Bar */}
       <div className="branches-action-bar">
@@ -526,12 +598,13 @@ export function BranchesView({ tenant, onBranchChanged }: Props) {
                     <strong>{t.branches.dynamicPricingTitle}: </strong>
                     <span>
                       {activeCount + 1 > includedBranches
-                        ? `Adding this active branch will update your monthly package subscription to ${money(
+                        ? `Adding this active branch adds ${money(extraBranchFeeMinor, tenant.currency)}/month and updates your package total to ${money(
                             basePriceMinor +
                               (activeCount + 1 - includedBranches) *
-                                extraBranchFeeMinor,
+                                extraBranchFeeMinor *
+                                intervalMultiplier,
                             tenant.currency,
-                          )}/mo (+${money(extraBranchFeeMinor, tenant.currency)}/mo).`
+                          )}${billingPeriodLabel}. A prorated payment slip is required for the remaining period.`
                         : `Covered within your base package included branches (${includedBranches} included).`}
                     </span>
                   </div>

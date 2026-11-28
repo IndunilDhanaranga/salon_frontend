@@ -360,6 +360,36 @@ export function PlatformSubscriptionsView({
                       </div>
 
                       <div className="detail-item">
+                        <span className="detail-label">Payment Type</span>
+                        <strong>
+                          {renewal.purpose === "branch_addition"
+                            ? `Additional branch payment (${renewal.branch_count ?? 0})`
+                            : "Package renewal"}
+                        </strong>
+                      </div>
+
+                      {(renewal.subscription?.additional_branch_fee_minor ??
+                        0) > 0 && (
+                        <div className="detail-item">
+                          <span className="detail-label">
+                            Additional Branch Fees
+                          </span>
+                          <strong>
+                            {renewal.subscription?.active_branches_count ?? 1}{" "}
+                            active branch(es) ·{" "}
+                            {money(
+                              renewal.subscription
+                                ?.additional_branch_fee_minor ?? 0,
+                              renewal.subscription?.currency ??
+                                tenant?.currency ??
+                                "LKR",
+                            )}{" "}
+                            / month
+                          </strong>
+                        </div>
+                      )}
+
+                      <div className="detail-item">
                         <span className="detail-label">Document</span>
                         <div className="method-pill">
                           <ReceiptText size={14} /> Payment Slip
@@ -367,7 +397,11 @@ export function PlatformSubscriptionsView({
                       </div>
 
                       <div className="detail-item">
-                        <span className="detail-label">Renewal Amount</span>
+                        <span className="detail-label">
+                          {renewal.purpose === "branch_addition"
+                            ? "Prorated Branch Payment"
+                            : "Renewal Amount"}
+                        </span>
                         <strong className="amount-highlight">
                           {money(
                             renewal.amount_minor,
@@ -458,7 +492,11 @@ export function PlatformSubscriptionsView({
                           onClick={() => handleApprove(renewal)}
                         >
                           <CheckCircle2 size={16} />
-                          <span>Approve & Auto-Renew Package</span>
+                          <span>
+                            {renewal.purpose === "branch_addition"
+                              ? "Approve Branch Payment"
+                              : "Approve & Auto-Renew Package"}
+                          </span>
                         </button>
 
                         <button

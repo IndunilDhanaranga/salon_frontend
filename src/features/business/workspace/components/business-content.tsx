@@ -64,7 +64,11 @@ export function BusinessContent({ workspace: w, tenant, session }: Props) {
     (can("branches.view") || can("branches.manage") || can("dashboard.view"))
   )
     return (
-      <BranchesView tenant={tenant} onBranchChanged={() => void w.refresh()} />
+      <BranchesView
+        tenant={tenant}
+        onBranchChanged={() => void w.refresh()}
+        onViewSubscription={() => w.setView("subscription")}
+      />
     );
   if (w.view === "appointments" && can("appointments.view"))
     return (

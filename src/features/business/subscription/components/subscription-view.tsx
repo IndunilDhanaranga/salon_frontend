@@ -219,7 +219,13 @@ export function SubscriptionView({ tenant }: { tenant: Tenant }) {
               {/* Grace Period & Pending Warnings */}
               {inGrace && (
                 <div className="form-note warning">
-                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      alignItems: "flex-start",
+                    }}
+                  >
                     <AlertTriangle size={20} />
                     <div>
                       <strong>
@@ -239,7 +245,13 @@ export function SubscriptionView({ tenant }: { tenant: Tenant }) {
 
               {subscription.status === "pending_renewal" && (
                 <div className="form-note info">
-                  <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 10,
+                      alignItems: "flex-start",
+                    }}
+                  >
                     <Clock size={20} />
                     <div>
                       <strong>
@@ -266,6 +278,7 @@ export function SubscriptionView({ tenant }: { tenant: Tenant }) {
         <SubscriptionRenewalForm
           tenant={tenant}
           subscription={subscription ?? response.data}
+          plans={response.plans}
           onSubmitted={() => void load()}
         />
       )}
@@ -301,16 +314,16 @@ export function SubscriptionView({ tenant }: { tenant: Tenant }) {
                 <div key={item.id} className="renewal-history-card">
                   <div className="renewal-history-header">
                     <div className="renewal-history-info">
-                      <span className="renewal-method-tag">
-                        Payment Slip
-                      </span>
+                      <span className="renewal-method-tag">Payment Slip</span>
                       <strong>
                         {money(
                           item.amount_minor,
                           subscription?.currency || "LKR",
                         )}
                       </strong>
-                      <span className="renewal-ref-code">Ref: {item.reference}</span>
+                      <span className="renewal-ref-code">
+                        Ref: {item.reference}
+                      </span>
                     </div>
 
                     <span

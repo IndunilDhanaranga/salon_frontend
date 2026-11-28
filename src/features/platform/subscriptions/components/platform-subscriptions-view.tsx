@@ -351,6 +351,15 @@ export function PlatformSubscriptionsView({
 
                     <div className="card-payment-details">
                       <div className="detail-item">
+                        <span className="detail-label">Selected Package</span>
+                        <strong>
+                          {renewal.plan?.name ||
+                            renewal.subscription?.plan_name ||
+                            "Unavailable"}
+                        </strong>
+                      </div>
+
+                      <div className="detail-item">
                         <span className="detail-label">Document</span>
                         <div className="method-pill">
                           <ReceiptText size={14} /> Payment Slip

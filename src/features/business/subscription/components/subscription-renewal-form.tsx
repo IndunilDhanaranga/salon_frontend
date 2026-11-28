@@ -17,8 +17,10 @@ import {
 import { api } from "@/lib/api";
 import { money, message } from "@/lib/format";
 import type {
+  Plan,
   PlatformPaymentSettings,
   Subscription,
+  SubscriptionResponse,
   Tenant,
 } from "@/lib/types";
 import { useTranslation } from "@/lib/i18n";
@@ -26,10 +28,12 @@ import { useTranslation } from "@/lib/i18n";
 export function SubscriptionRenewalForm({
   tenant,
   subscription,
+  plans: availablePlans,
   onSubmitted,
 }: {
   tenant: Tenant;
   subscription: Subscription;
+  plans?: Plan[];
   onSubmitted?: () => void;
 }) {
   const { language } = useTranslation();
@@ -52,6 +56,10 @@ export function SubscriptionRenewalForm({
         ),
       ),
     ),
+  );
+  const [plans, setPlans] = useState<Plan[]>(availablePlans ?? []);
+  const [selectedPlanId, setSelectedPlanId] = useState(
+    subscription.plan_id ?? "",
   );
   const [paymentSettings, setPaymentSettings] =
     useState<PlatformPaymentSettings>(defaultBankDetails);
@@ -87,6 +95,45 @@ export function SubscriptionRenewalForm({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (availablePlans) {
+      setPlans(availablePlans);
+      return;
+    }
+    let active = true;
+    void api<SubscriptionResponse>("subscription", { tenant: tenant.slug })
+      .then((response) => {
+        if (active) setPlans(response.plans ?? []);
+      })
+      .catch(() => {
+        if (active) setPlans([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [availablePlans, tenant.slug]);
+
+  useEffect(() => {
+    if (!plans.length) return;
+    const currentPlanAvailable = plans.some(
+      (plan) => plan.id === selectedPlanId,
+    );
+    if (!currentPlanAvailable) setSelectedPlanId(plans[0].id);
+  }, [plans, selectedPlanId]);
+
+  const selectedPlan = plans.find((plan) => plan.id === selectedPlanId);
+  const activeBranches = Math.max(1, subscription.active_branches_count ?? 1);
+  const includedBranches = selectedPlan?.included_branches ?? 1;
+  const extraBranches = Math.max(0, activeBranches - includedBranches);
+  const renewalAmountMinor = selectedPlan
+    ? selectedPlan.price_minor +
+      extraBranches * (selectedPlan.price_per_additional_branch_minor ?? 0)
+    : subscription.total_price_minor || subscription.price_minor || 0;
+
+  useEffect(() => {
+    if (selectedPlan) setAmount((renewalAmountMinor / 100).toFixed(2));
+  }, [renewalAmountMinor, selectedPlan]);
 
   // Handle file selection (Slip image or PDF)
   function handleFile(file: File) {
@@ -163,6 +210,13 @@ export function SubscriptionRenewalForm({
             : "Payment reference or transaction number is required.",
         );
       }
+      if (!selectedPlan) {
+        throw new Error(
+          language === "si"
+            ? "à¶šà¶»à·”à¶«à·à¶šà¶» à¶´à·à¶šà·šà¶¢à¶ºà¶šà·Š à¶­à·à¶»à¶±à·Šà¶±."
+            : "Choose a package for your renewal.",
+        );
+      }
 
       // Structure notes to include slip attachment fallback if needed
       const compositeNotes = slipDataUrl
@@ -177,6 +231,7 @@ export function SubscriptionRenewalForm({
         body: {
           payment_method: "bank_transfer",
           amount_minor: amountMinor,
+          plan_id: selectedPlan.id,
           reference: reference.trim(),
           notes: compositeNotes,
           proof_url: slipDataUrl || undefined,
@@ -192,7 +247,7 @@ export function SubscriptionRenewalForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: `New Renewal Payment Slip: ${tenant.name}`,
-          message: `${tenant.name} submitted a payment slip for ${formattedAmount} (${subscription.plan_name}). Ref: ${reference.trim()}.`,
+          message: `${tenant.name} submitted a payment slip for ${formattedAmount} (${selectedPlan.name}). Ref: ${reference.trim()}.`,
           priority: "urgent",
           category: "renewal_submitted",
           tenantSlug: tenant.slug,
@@ -250,7 +305,7 @@ export function SubscriptionRenewalForm({
           <p>
             {language === "si"
               ? "බැංකු තැන්පතු පත්‍රිකාව හෝ ඔන්ලයින් ගෙවීම් screenshot එක මෙහිදී ඉදිරිපත් කරන්න. පද්ධති පරිපාලක විසින් එය පරීක්ෂා කර අනුමත කළ වහාම ඔබගේ පැකේජය ස්වයංක්‍රීයව සක්‍රිය වේ."
-              : "Upload your bank deposit slip or online transfer receipt. The platform administrator will verify it and auto-renew your package to restore full access."}
+              : "Choose the package you want, then upload your bank deposit slip or transfer receipt. After your one-month free trial or a paid package period ends, you have a 7-day grace period to renew while keeping access. The platform administrator will verify your payment and activate the selected package."}
           </p>
         </div>
       </div>
@@ -270,27 +325,34 @@ export function SubscriptionRenewalForm({
             <span className="cell-sub">
               {language === "si" ? "බැංකුව" : "Bank"}
             </span>
-            <strong>{paymentSettings.bank_name || defaultBankDetails.bank_name}</strong>
+            <strong>
+              {paymentSettings.bank_name || defaultBankDetails.bank_name}
+            </strong>
           </div>
           <div>
             <span className="cell-sub">
               {language === "si" ? "ගිණුම් නම" : "Account Name"}
             </span>
-            <strong>{paymentSettings.account_name || defaultBankDetails.account_name}</strong>
+            <strong>
+              {paymentSettings.account_name || defaultBankDetails.account_name}
+            </strong>
           </div>
           <div>
             <span className="cell-sub">
               {language === "si" ? "ගිණුම් අංකය" : "Account Number"}
             </span>
             <strong className="account-number-mono">
-              {paymentSettings.account_number || defaultBankDetails.account_number}
+              {paymentSettings.account_number ||
+                defaultBankDetails.account_number}
             </strong>
           </div>
           <div>
             <span className="cell-sub">
               {language === "si" ? "ශාඛාව" : "Branch"}
             </span>
-            <strong>{paymentSettings.branch_name || defaultBankDetails.branch_name}</strong>
+            <strong>
+              {paymentSettings.branch_name || defaultBankDetails.branch_name}
+            </strong>
           </div>
         </div>
         <div className="bank-account-footer">
@@ -319,15 +381,46 @@ export function SubscriptionRenewalForm({
         )}
 
         <div className="form-grid">
+          <label className="renewal-plan-field">
+            {language === "si" ? "à¶´à·à¶šà·šà¶¢à¶º" : "Choose a package"}
+            <select
+              value={selectedPlanId}
+              onChange={(event) => setSelectedPlanId(event.target.value)}
+              required
+              disabled={!plans.length}
+            >
+              {plans.length ? (
+                plans.map((plan) => (
+                  <option key={plan.id} value={plan.id}>
+                    {plan.name} · {money(plan.price_minor, plan.currency)} /{" "}
+                    {plan.billing_interval === "year" ? "year" : "month"}
+                  </option>
+                ))
+              ) : (
+                <option value="">
+                  {language === "si"
+                    ? "à¶´à·à¶šà·šà¶¢ à¶±à·à¶­"
+                    : "No packages available"}
+                </option>
+              )}
+            </select>
+            {selectedPlan && (
+              <span className="cell-sub">
+                {activeBranches} active branch{activeBranches === 1 ? "" : "es"}
+                {extraBranches > 0 &&
+                  ` · ${extraBranches} additional branch${extraBranches === 1 ? "" : "es"}`}
+              </span>
+            )}
+          </label>
           <label>
             {language === "si" ? "ගෙවූ මුදල" : "Renewal Amount"} (
-            {subscription.currency})
+            {selectedPlan?.currency ?? subscription.currency})
             <input
               type="number"
               min="1"
               step="0.01"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              readOnly
               required
             />
           </label>
@@ -451,19 +544,24 @@ export function SubscriptionRenewalForm({
           <div className="status-grid">
             <div>
               <span className="cell-sub">Package</span>
-              <strong>{subscription.plan_name || "Salon Plan"}</strong>
+              <strong>
+                {selectedPlan?.name || subscription.plan_name || "Salon Plan"}
+              </strong>
             </div>
             <div>
               <span className="cell-sub">Billing Interval</span>
               <strong>
-                {subscription.billing_interval === "year"
+                {(selectedPlan?.billing_interval ??
+                  subscription.billing_interval) === "year"
                   ? "Yearly (12 Months)"
                   : "Monthly (30 Days)"}
               </strong>
             </div>
             <div>
               <span className="cell-sub">Access After Approval</span>
-              <strong className="text-success">+1 Period Access Restored</strong>
+              <strong className="text-success">
+                +1 billing period after approval
+              </strong>
             </div>
           </div>
         </div>
@@ -475,7 +573,7 @@ export function SubscriptionRenewalForm({
           <button
             type="submit"
             className="button primary"
-            disabled={busy || !reference.trim()}
+            disabled={busy || !reference.trim() || !selectedPlan}
           >
             {busy
               ? language === "si"

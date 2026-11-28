@@ -80,6 +80,8 @@ export interface SubscriptionRenewal {
   id: string;
   tenant_id: string;
   subscription_id: string;
+  plan_id?: string | null;
+  plan?: Plan | null;
   payment_method: "bank_transfer" | "online_transfer";
   amount_minor: number;
   reference: string;

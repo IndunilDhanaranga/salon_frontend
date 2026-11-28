@@ -9,22 +9,25 @@ const permissionFeatures: Record<string, SubscriptionFeature> = {
   branches: "branches",
 };
 
-/** Compute exact 1-week grace period cutoff for paid subscriptions */
-export function getSubscriptionGraceEnd(subscription: Subscription | null): number | null {
+/** Compute the 1-week renewal grace cutoff for any subscription period. */
+export function getSubscriptionGraceEnd(
+  subscription: Subscription | null,
+): number | null {
   if (!subscription) return null;
   if (subscription.grace_period_ends_at) {
     return Date.parse(subscription.grace_period_ends_at);
   }
-  const isPaid =
-    subscription.price_minor > 0 ||
-    (subscription.status !== "trialing" && subscription.plan_id !== null);
-  if (isPaid && subscription.current_period_end) {
-    return Date.parse(subscription.current_period_end) + 7 * 24 * 60 * 60 * 1000;
+  if (subscription.current_period_end && subscription.status !== "cancelled") {
+    return (
+      Date.parse(subscription.current_period_end) + 7 * 24 * 60 * 60 * 1000
+    );
   }
   return null;
 }
 
-export function isSubscriptionInGracePeriod(subscription: Subscription | null): boolean {
+export function isSubscriptionInGracePeriod(
+  subscription: Subscription | null,
+): boolean {
   if (!subscription || subscription.status === "cancelled") return false;
   const now = Date.now();
   const periodEnd = Date.parse(subscription.current_period_end);
@@ -37,7 +40,9 @@ export function isSubscriptionInGracePeriod(subscription: Subscription | null): 
   return periodEnd <= now && now <= graceEnd;
 }
 
-export function getGracePeriodDaysRemaining(subscription: Subscription | null): number {
+export function getGracePeriodDaysRemaining(
+  subscription: Subscription | null,
+): number {
   const graceEnd = getSubscriptionGraceEnd(subscription);
   if (!graceEnd) return 0;
   const diff = graceEnd - Date.now();

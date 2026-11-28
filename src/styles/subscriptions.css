@@ -1168,7 +1168,6 @@
   }
 }
 
-
 /* ==========================================================================
    Subscription Renewals, 1-Week Grace Period, Slips & Admin Review Styling
    ========================================================================== */
@@ -1699,7 +1698,9 @@
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .platform-renewal-card:hover {
@@ -1880,7 +1881,9 @@
   font-size: 0.82rem;
   font-weight: 650;
   cursor: pointer;
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease;
 }
 
 .pending-slips-alert-btn:hover {
@@ -1893,8 +1896,13 @@
 }
 
 @keyframes bounce {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
 }
 
 .nav-pending-badge {
@@ -1970,6 +1978,65 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.renewal-submission-panel,
+.renewal-submission-panel > *,
+.renewal-submission-panel .admin-form-stack,
+.renewal-submission-panel .admin-form-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.renewal-submission-panel .renewal-plan-field {
+  grid-column: 1 / -1;
+}
+
+.renewal-submission-panel .renewal-plan-field select {
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.4rem;
+}
+
+.renewal-submission-panel .subscription-status-card,
+.renewal-submission-panel .status-grid > div {
+  min-width: 0;
+}
+
+.renewal-submission-panel .status-grid strong {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .renewal-submission-panel .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .renewal-submission-panel .subscription-status-card {
+    padding: 1rem;
+  }
+
+  .renewal-submission-panel .status-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.9rem;
+  }
+
+  .renewal-submission-panel .status-grid > div + div {
+    border-top: 1px solid var(--line);
+    padding-top: 0.75rem;
+  }
+
+  .renewal-submission-panel .dialog-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .renewal-submission-panel .dialog-actions .button {
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .renewal-date-sub {

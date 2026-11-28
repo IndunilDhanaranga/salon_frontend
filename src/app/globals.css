@@ -1425,6 +1425,81 @@ dd {
   justify-content: space-between;
   margin-bottom: 18px;
 }
+.name-suggestion-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  position: relative;
+}
+.name-suggestion-control {
+  display: block;
+  position: relative;
+  width: 100%;
+}
+.name-suggestion-control > input {
+  width: 100%;
+  padding-right: 38px;
+}
+.name-suggestion-menu {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  box-shadow: 0 12px 28px rgb(32 39 31 / 16%);
+}
+.name-suggestion-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.name-suggestion-menu button span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name-suggestion-menu button:hover,
+.name-suggestion-menu button.active {
+  background: var(--surface-subtle, #f5f3ef);
+}
+.name-suggestion-menu > p {
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.name-suggestion-spinner {
+  position: absolute;
+  top: 50%;
+  right: 13px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-top-color: var(--pine);
+  border-radius: 50%;
+  animation: name-suggestion-spin 700ms linear infinite;
+  transform: translateY(-50%);
+}
+@keyframes name-suggestion-spin {
+  to { transform: translateY(-50%) rotate(360deg); }
+}
 .permissions-fieldset {
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1596,15 +1671,6 @@ dd {
 }
 .bill-line > div {
   flex: 1;
-}
-.bill-unit-price-label {
-  width: 112px;
-  margin: 0;
-  flex: 0 0 auto;
-}
-.bill-unit-price-label input {
-  min-height: 35px;
-  padding: 8px;
 }
 .bill-line > strong {
   min-width: 100px;
@@ -2771,6 +2837,40 @@ dd {
 .deductions-panel {
   display: flex;
   flex-direction: column;
+}
+@media (max-width: 760px) {
+  .deductions-panel > .section-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .deductions-panel > .section-heading > div:first-child {
+    min-width: 0;
+  }
+  .deductions-panel > .section-heading h2 {
+    max-width: none;
+  }
+  .deductions-panel .heading-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .deductions-panel .heading-actions > .button:first-child {
+    grid-column: 1 / -1;
+  }
+  .deductions-panel .heading-actions > .button {
+    min-width: 0;
+    padding: 10px 8px;
+    font-size: 12px;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+    justify-content: center;
+  }
+  .deductions-panel .heading-actions > .button svg {
+    flex-shrink: 0;
+  }
 }
 .deductions-toolbar {
   display: flex;

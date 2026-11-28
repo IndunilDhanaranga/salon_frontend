@@ -71,6 +71,7 @@ export const ENDPOINTS: Array<{
     methods: ["GET", "POST"],
     tenant: true,
   },
+  { pattern: /^catalog\/suggestions$/, methods: ["GET"], tenant: true },
   {
     pattern: new RegExp(`^branches/${UUID}$`, "i"),
     methods: ["PATCH", "DELETE"],

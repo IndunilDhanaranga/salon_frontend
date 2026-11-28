@@ -7,12 +7,14 @@ import { useBranchApi } from "@/features/business/branches/branch-context";
 import type { CatalogItem, ListResponse, Tenant } from "@/lib/types";
 import { message, money } from "@/lib/format";
 import { useTranslation } from "@/lib/i18n";
+import { NameSuggestionInput } from "@/components/ui/name-suggestion-input";
 
 export function CatalogView({ tenant }: { tenant: Tenant }) {
   const api = useBranchApi();
   const { t } = useTranslation();
   const [items, setItems] = useState<CatalogItem[]>([]);
   const [form, setForm] = useState<CatalogItem | null | undefined>(undefined);
+  const [itemType, setItemType] = useState<"service" | "product">("service");
   const [filter, setFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -64,7 +66,10 @@ export function CatalogView({ tenant }: { tenant: Tenant }) {
         {canManage && (
           <button
             className="button primary small-button"
-            onClick={() => setForm(null)}
+            onClick={() => {
+              setItemType("service");
+              setForm(null);
+            }}
             disabled={busy}
           >
             <Plus size={16} />
@@ -100,22 +105,28 @@ export function CatalogView({ tenant }: { tenant: Tenant }) {
           </div>
           <div className="form-grid">
             <label>
-              {t.catalog.name}
-              <input
-                name="name"
-                required
-                maxLength={120}
-                autoFocus
-                defaultValue={form?.name}
-              />
-            </label>
-            <label>
               {t.catalog.type}
-              <select name="type" defaultValue={form?.type || "service"}>
+              <select
+                name="type"
+                value={itemType}
+                onChange={(event) =>
+                  setItemType(event.target.value as "service" | "product")
+                }
+              >
                 <option value="service">{t.catalog.service}</option>
                 <option value="product">{t.catalog.product}</option>
               </select>
             </label>
+            <NameSuggestionInput
+              key={form?.id ?? "new"}
+              tenant={tenant}
+              type={itemType}
+              name="name"
+              label={t.catalog.name}
+              initialValue={form?.name ?? ""}
+              suggestionHint={t.catalog.suggestionHint}
+              noSuggestions={t.catalog.noSuggestions}
+            />
             <label>
               {t.catalog.price} ({tenant.currency})
               <input
@@ -233,7 +244,10 @@ export function CatalogView({ tenant }: { tenant: Tenant }) {
                     <button
                       className="button secondary small-button"
                       aria-label={`${t.catalog.editItem} ${item.name}`}
-                      onClick={() => setForm(item)}
+                      onClick={() => {
+                        setItemType(item.type);
+                        setForm(item);
+                      }}
                       style={{
                         minHeight: 34,
                         padding: "0 12px",
@@ -299,7 +313,10 @@ export function CatalogView({ tenant }: { tenant: Tenant }) {
                         <button
                           className="row-action"
                           aria-label={`${t.catalog.editItem} ${item.name}`}
-                          onClick={() => setForm(item)}
+                          onClick={() => {
+                            setItemType(item.type);
+                            setForm(item);
+                          }}
                         >
                           <ArrowUpRight size={18} />
                         </button>

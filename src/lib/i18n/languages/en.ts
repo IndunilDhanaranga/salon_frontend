@@ -278,6 +278,10 @@ export const en: TranslationDictionary = {
     name: "Name",
     availableForBooking: "Available for booking",
     emptyTitle: "No items listed yet.",
+    suggestionHint:
+      "Suggestions appear as you type. New names are saved when you save this item.",
+    noSuggestions:
+      "No matches yet. This new name will be added to suggestions when saved.",
   },
   billing: {
     title: "Customer bills",
@@ -370,6 +374,9 @@ export const en: TranslationDictionary = {
     fullName: "Full name",
     jobTitle: "Job title",
     jobTitlePlaceholder: "e.g. Senior stylist",
+    suggestionHint: "Suggestions are based on job titles already used.",
+    noSuggestions:
+      "No matching job titles yet. You can still enter a new title.",
     emailLogin: "Email (for login account)",
     loginPassword: "Login password",
     passwordPlaceholderNew: "Min 8 characters",

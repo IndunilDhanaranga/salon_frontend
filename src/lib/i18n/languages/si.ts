@@ -276,6 +276,9 @@ export const si: TranslationDictionary = {
     name: "නම",
     availableForBooking: "වෙන්කිරීම් සඳහා සක්‍රීයයි",
     emptyTitle: "තවමත් කිසිදු අයිතමයක් එක් කර නැත.",
+    suggestionHint:
+      "ඔබ ලියන විට යෝජනා පෙන්වයි. නව නම් සුරැකීමේදී යෝජනා අතරට එක් වේ.",
+    noSuggestions: "ගැළපෙන යෝජනා නැත. සුරැකීමෙන් පසු මෙම නම යෝජනා අතරට එක් වේ.",
   },
   billing: {
     title: "පාරිභෝගික බිල්පත්",
@@ -368,6 +371,8 @@ export const si: TranslationDictionary = {
     fullName: "සම්පූර්ණ නම",
     jobTitle: "තනතුර",
     jobTitlePlaceholder: "උදා: ප්‍රධාන මෝස්තර ශිල්පී",
+    suggestionHint: "දැනටමත් භාවිත කළ තනතුරු මත යෝජනා පෙන්වයි.",
+    noSuggestions: "ගැළපෙන තනතුරු නැත. ඔබට නව තනතුරක් ඇතුළත් කළ හැකිය.",
     emailLogin: "විද්‍යුත් තැපෑල (ඇතුල්වීමේ ගිණුම සඳහා)",
     loginPassword: "මුරපදය",
     passwordPlaceholderNew: "අවම අකුරු 8ක්",

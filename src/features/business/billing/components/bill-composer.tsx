@@ -50,9 +50,7 @@ export function BillComposer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const total = lines.reduce(
-    (sum, line) =>
-      sum +
-      line.unitPriceMinor * line.quantity,
+    (sum, line) => sum + line.unitPriceMinor * line.quantity,
     0,
   );
   async function save(form: FormData) {
@@ -71,7 +69,6 @@ export function BillComposer({
           items: lines.map((line) => ({
             catalog_item_id: line.id,
             quantity: line.quantity,
-            unit_price_minor: line.unitPriceMinor,
           })),
           status: paid ? "paid" : "unpaid",
           payment_method: paid ? paymentMethod : null,
@@ -175,7 +172,8 @@ export function BillComposer({
                       id,
                       quantity: 1,
                       unitPriceMinor:
-                        catalog.find((item) => item.id === id)?.price_minor ?? 0,
+                        catalog.find((item) => item.id === id)?.price_minor ??
+                        0,
                     },
                   ],
             );
@@ -186,13 +184,6 @@ export function BillComposer({
           catalog={catalog}
           currency={tenant.currency}
           busy={busy}
-          onPrice={(id, unitPriceMinor) =>
-            setLines((current) =>
-              current.map((line) =>
-                line.id === id ? { ...line, unitPriceMinor } : line,
-              ),
-            )
-          }
           onQuantity={(id, quantity) =>
             setLines((current) =>
               current.map((line) =>

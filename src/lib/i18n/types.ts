@@ -263,6 +263,8 @@ export interface TranslationDictionary {
     name: string;
     availableForBooking: string;
     emptyTitle: string;
+    suggestionHint: string;
+    noSuggestions: string;
   };
   billing: {
     title: string;
@@ -352,6 +354,8 @@ export interface TranslationDictionary {
     fullName: string;
     jobTitle: string;
     jobTitlePlaceholder: string;
+    suggestionHint: string;
+    noSuggestions: string;
     emailLogin: string;
     loginPassword: string;
     passwordPlaceholderNew: string;

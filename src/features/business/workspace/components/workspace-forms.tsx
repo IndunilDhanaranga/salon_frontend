@@ -77,21 +77,34 @@ export function WorkspaceForm({
           },
         });
       } else if (kind === "staff") {
-        await api(editing ? `staff/${editing.id}` : "staff", {
-          method: editing ? "PATCH" : "POST",
-          tenant: tenant.slug,
-          body: {
-            name: form.get("name"),
-            email: form.get("email") || null,
-            phone: form.get("phone") || null,
-            password: form.get("password") || undefined,
-            job_title: form.get("job_title"),
-            branch_id: form.get("branch_id") || null,
-            base_salary_minor: Math.round(Number(form.get("salary")) * 100),
-            commission_bps: Math.round(Number(form.get("commission")) * 100),
-            active: form.get("active") === "on",
+        const result = await api<{ login_email_sent?: boolean | null }>(
+          editing ? `staff/${editing.id}` : "staff",
+          {
+            method: editing ? "PATCH" : "POST",
+            tenant: tenant.slug,
+            body: {
+              name: form.get("name"),
+              email: form.get("email") || null,
+              phone: form.get("phone") || null,
+              password: form.get("password") || undefined,
+              job_title: form.get("job_title"),
+              branch_id: form.get("branch_id") || null,
+              base_salary_minor: Math.round(Number(form.get("salary")) * 100),
+              commission_bps: Math.round(Number(form.get("commission")) * 100),
+              active: form.get("active") === "on",
+            },
           },
-        });
+        );
+        await onSaved();
+        onClose();
+        if (!editing && result.login_email_sent === false) {
+          window.alert(
+            `The team member was created, but the login email could not be sent to ${String(form.get("email") || "the entered address")}. Check the mail server settings and try again.`,
+          );
+        } else if (result.login_email_sent === true) {
+          window.alert(`Login details were emailed to ${String(form.get("email"))}.`);
+        }
+        return;
       } else {
         const month = String(form.get("month"));
         const [year, monthNumber] = month.split("-").map(Number);
@@ -158,6 +171,7 @@ export function WorkspaceForm({
         {kind === "staff" && (
           <StaffFields
             editing={editing}
+            tenant={tenant}
             branches={branches}
             canManageLogin={tenant.permissions.includes("access.manage")}
           />

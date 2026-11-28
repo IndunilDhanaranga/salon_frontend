@@ -1,13 +1,16 @@
 "use client";
-import type { Branch, Staff } from "@/lib/types";
+import type { Branch, Staff, Tenant } from "@/lib/types";
 import { useTranslation } from "@/lib/i18n";
+import { NameSuggestionInput } from "@/components/ui/name-suggestion-input";
 
 export function StaffFields({
   editing,
+  tenant,
   branches = [],
   canManageLogin = false,
 }: {
   editing: Staff | null;
+  tenant: Tenant;
   branches?: Branch[];
   canManageLogin?: boolean;
 }) {
@@ -24,16 +27,17 @@ export function StaffFields({
           defaultValue={editing?.name}
         />
       </label>
-      <label>
-        {t.forms.jobTitle}
-        <input
-          name="job_title"
-          required
-          maxLength={100}
-          placeholder={t.forms.jobTitlePlaceholder}
-          defaultValue={editing?.job_title}
-        />
-      </label>
+      <NameSuggestionInput
+        tenant={tenant}
+        type="job_title"
+        name="job_title"
+        label={t.forms.jobTitle}
+        initialValue={editing?.job_title ?? ""}
+        placeholder={t.forms.jobTitlePlaceholder}
+        maxLength={100}
+        suggestionHint={t.forms.suggestionHint}
+        noSuggestions={t.forms.noSuggestions}
+      />
       {branches.length > 0 && (
         <label>
           {t.branches.assignBranch}
@@ -133,7 +137,7 @@ export function StaffFields({
         <p className="field-hint">
           {language === "si"
             ? "විද්‍යුත් තැපෑලක් සහ මුරපදයක් ලබාදීමෙන් මෙම සාමාජිකයාට සේවක (Staff) ගිණුමක් ස්වයංක්‍රීයව සෑදේ."
-            : "Providing an email and password automatically creates a user account with the Staff role so this team member can sign in to the salon workspace."}
+            : "Providing an email and password creates a Staff login and emails those sign-in details to the team member."}
         </p>
       )}
     </>

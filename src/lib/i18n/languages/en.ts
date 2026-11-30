@@ -189,7 +189,7 @@ export const en: TranslationDictionary = {
   whatsappBooking: {
     title: "Connect WhatsApp Business",
     connectInstructions:
-      "Add the WhatsApp Business Platform IDs and a permanent access token from your Meta app. The token is encrypted before it is stored.",
+      "Connect your salon’s WhatsApp account securely with Meta. Account IDs and access tokens are handled by the server.",
     wabaId: "WhatsApp Business Account ID",
     phoneNumberId: "Phone number ID",
     accessToken: "Permanent access token",
@@ -207,7 +207,7 @@ export const en: TranslationDictionary = {
     saved: "WhatsApp settings saved.",
     copy: "Copy URL",
     copied: "Copied",
-    connected: "Connection configured",
+    connected: "WhatsApp connected",
     disconnected: "Not connected",
   },
   status: {

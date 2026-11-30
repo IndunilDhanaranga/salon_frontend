@@ -188,7 +188,7 @@ export const si: TranslationDictionary = {
   whatsappBooking: {
     title: "WhatsApp Business සම්බන්ධ කරන්න",
     connectInstructions:
-      "ඔබේ Meta යෙදුමෙන් WhatsApp Business Platform ID සහ ස්ථිර ප්‍රවේශ ටෝකනය එක් කරන්න. ටෝකනය සුරැකීමට පෙර සංකේතනය කරයි.",
+      "Meta හරහා ඔබේ සැලෝනයේ WhatsApp ගිණුම සුරක්ෂිතව සම්බන්ධ කරන්න. ගිණුම් ID සහ ප්‍රවේශ ටෝකන සේවාදායකයේ සුරක්ෂිතව කළමනාකරණය කරයි.",
     wabaId: "WhatsApp Business ගිණුම් ID",
     phoneNumberId: "දුරකථන අංක ID",
     accessToken: "ස්ථිර ප්‍රවේශ ටෝකනය",
@@ -206,7 +206,7 @@ export const si: TranslationDictionary = {
     saved: "WhatsApp සැකසුම් සුරැකිණි.",
     copy: "URL පිටපත් කරන්න",
     copied: "පිටපත් කළා",
-    connected: "සම්බන්ධතාව සකසා ඇත",
+    connected: "WhatsApp සම්බන්ධයි",
     disconnected: "සම්බන්ධ කර නැත",
   },
   status: {

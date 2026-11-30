@@ -1543,6 +1543,59 @@ dd {
 .whatsapp-booking-form .form-grid {
   gap: 0 16px;
 }
+.whatsapp-connect-card {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: 680px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-subtle, #f5f3ef);
+}
+.whatsapp-connect-card > label {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 440px);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.whatsapp-connect-card select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font: inherit;
+}
+.whatsapp-connect-card .field-hint {
+  max-width: 580px;
+}
+.whatsapp-connection-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  margin: 0 0 24px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle, #f5f3ef);
+}
+.whatsapp-connection-details > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.whatsapp-connection-details span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.whatsapp-connection-details strong {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
 .whatsapp-token-field {
   grid-column: 1 / -1;
 }
@@ -1595,6 +1648,7 @@ dd {
 .whatsapp-booking-actions {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
 }
 @media (max-width: 600px) {
   .whatsapp-booking-heading {
@@ -1613,7 +1667,7 @@ dd {
     justify-self: start;
   }
   .whatsapp-booking-actions > .button {
-    width: 100%;
+    flex: 1;
     justify-content: center;
   }
 }

@@ -1,7 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Check, Copy, MessageCircle, Save, Unplug } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import {
+  AlertCircle,
+  Check,
+  Copy,
+  MessageCircle,
+  Save,
+  Unplug,
+} from "lucide-react";
 import { useBranchApi } from "@/features/business/branches/branch-context";
 import type { Tenant } from "@/lib/types";
 import { message } from "@/lib/format";
@@ -24,9 +37,12 @@ type Settings = {
 };
 
 type SignupConfig = {
+  mode: "single" | "embedded_signup";
   app_id: string | null;
   config_id: string | null;
   graph_api_version: string;
+  single_tenant_configured: boolean;
+  single_tenant_assigned: boolean;
   ready: boolean;
 };
 
@@ -35,19 +51,28 @@ type SignupAttempt = {
   session: string;
   code: string;
   assets: SignupAssets | null;
+  expectedPhoneNumber: string;
   flowType: "FINISH" | "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" | "";
   submitted: boolean;
 };
 
 type FacebookLoginResult = { authResponse?: { code?: string } };
 type FacebookSdk = {
-  init(options: { appId: string; autoLogAppEvents: boolean; xfbml: boolean; version: string }): void;
-  login(callback: (response: FacebookLoginResult) => void, options: {
-    config_id: string;
-    response_type: "code";
-    override_default_response_type: boolean;
-    extras: Record<string, unknown>;
+  init(options: {
+    appId: string;
+    autoLogAppEvents: boolean;
+    xfbml: boolean;
+    version: string;
   }): void;
+  login(
+    callback: (response: FacebookLoginResult) => void,
+    options: {
+      config_id: string;
+      response_type: "code";
+      override_default_response_type: boolean;
+      extras: Record<string, unknown>;
+    },
+  ): void;
 };
 
 declare global {
@@ -66,7 +91,10 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
   const [openingTime, setOpeningTime] = useState("09:00");
   const [closingTime, setClosingTime] = useState("18:00");
   const [enabled, setEnabled] = useState(true);
-  const [accountType, setAccountType] = useState<"cloud_api" | "business_app_coexistence">("cloud_api");
+  const [accountType, setAccountType] = useState<
+    "cloud_api" | "business_app_coexistence"
+  >("cloud_api");
+  const [businessPhoneNumber, setBusinessPhoneNumber] = useState("");
   const [registrationPin, setRegistrationPin] = useState("");
   const [sdkReady, setSdkReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -76,28 +104,51 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
-  const attempt = useRef<SignupAttempt>({ session: "", code: "", assets: null, flowType: "", submitted: false });
+  const attempt = useRef<SignupAttempt>({
+    session: "",
+    code: "",
+    assets: null,
+    expectedPhoneNumber: "",
+    flowType: "",
+    submitted: false,
+  });
 
   const load = useCallback(async () => {
     const [settingsResult, configResult] = await Promise.all([
-      api<{ data: Settings }>("whatsapp-booking/settings", { tenant: tenant.slug }),
-      api<{ data: SignupConfig }>("whatsapp-booking/config", { tenant: tenant.slug }),
+      api<{ data: Settings }>("whatsapp-booking/settings", {
+        tenant: tenant.slug,
+      }),
+      api<{ data: SignupConfig }>("whatsapp-booking/config", {
+        tenant: tenant.slug,
+      }),
     ]);
     setSettings(settingsResult.data);
     setDuration(settingsResult.data.appointment_duration_minutes || 30);
     setOpeningTime(settingsResult.data.opening_time || "09:00");
     setClosingTime(settingsResult.data.closing_time || "18:00");
-    setEnabled(settingsResult.data.enabled && settingsResult.data.webhook_ready && settingsResult.data.webhook_subscribed);
+    setEnabled(
+      settingsResult.data.enabled &&
+        settingsResult.data.webhook_ready &&
+        settingsResult.data.webhook_subscribed,
+    );
     setSignupConfig(configResult.data);
   }, [api, tenant.slug]);
 
   useEffect(() => {
-    void load().catch((err) => setError(message(err))).finally(() => setLoading(false));
+    void load()
+      .catch((err) => setError(message(err)))
+      .finally(() => setLoading(false));
   }, [load]);
 
   const finishSignup = useCallback(async () => {
     const current = attempt.current;
-    if (!current.session || !current.code || !current.assets || current.submitted) return;
+    if (
+      !current.session ||
+      !current.code ||
+      !current.assets ||
+      current.submitted
+    )
+      return;
     current.submitted = true;
     setError("");
     try {
@@ -109,11 +160,14 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
           code: current.code,
           waba_id: current.assets.waba_id,
           phone_number_id: current.assets.phone_number_id,
+          expected_phone_number: current.expectedPhoneNumber,
           flow_type: current.flowType,
           registration_pin: registrationPin || undefined,
         },
       });
-      setNotice("WhatsApp was connected through Meta. Review booking hours, then enable bookings.");
+      setNotice(
+        "WhatsApp was connected through Meta. Review booking hours, then enable bookings.",
+      );
       await load();
     } catch (err) {
       current.submitted = false;
@@ -124,7 +178,12 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
   }, [api, load, registrationPin, tenant.slug]);
 
   useEffect(() => {
-    if (!signupConfig?.ready || !signupConfig.app_id) return;
+    if (
+      !signupConfig?.ready ||
+      signupConfig.mode !== "embedded_signup" ||
+      !signupConfig.app_id
+    )
+      return;
     let disposed = false;
     let sdkScript: HTMLElement | null = null;
     const initialize = () => {
@@ -137,7 +196,10 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
       });
       setSdkReady(true);
     };
-    const scriptError = () => setError("Meta sign-in could not load. Check your connection and try again.");
+    const scriptError = () =>
+      setError(
+        "Meta sign-in could not load. Check your connection and try again.",
+      );
     window.fbAsyncInit = initialize;
     if (window.FB) initialize();
     else {
@@ -161,42 +223,85 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
 
     const onMessage = (event: MessageEvent) => {
       let origin: URL;
-      try { origin = new URL(event.origin); } catch { return; }
-      if (origin.protocol !== "https:" || !/(^|\.)facebook\.com$/i.test(origin.hostname)) return;
+      try {
+        origin = new URL(event.origin);
+      } catch {
+        return;
+      }
+      if (
+        origin.protocol !== "https:" ||
+        !/(^|\.)facebook\.com$/i.test(origin.hostname)
+      )
+        return;
       let payload: Record<string, unknown>;
       try {
-        payload = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-      } catch { return; }
+        payload =
+          typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
       if (payload?.type !== "WA_EMBEDDED_SIGNUP") return;
       const data = payload.data as Record<string, unknown> | undefined;
       if (payload.event === "CANCEL") {
-        attempt.current = { session: "", code: "", assets: null, flowType: "", submitted: false };
+        attempt.current = {
+          session: "",
+          code: "",
+          assets: null,
+          expectedPhoneNumber: "",
+          flowType: "",
+          submitted: false,
+        };
         setConnecting(false);
         setError("Meta signup was cancelled. You can start again when ready.");
         return;
       }
       if (payload.event === "ERROR") {
-        attempt.current = { session: "", code: "", assets: null, flowType: "", submitted: false };
+        attempt.current = {
+          session: "",
+          code: "",
+          assets: null,
+          expectedPhoneNumber: "",
+          flowType: "",
+          submitted: false,
+        };
         setConnecting(false);
-        setError(typeof data?.error_message === "string" ? data.error_message : "Meta could not complete signup.");
+        setError(
+          typeof data?.error_message === "string"
+            ? data.error_message
+            : "Meta could not complete signup.",
+        );
         return;
       }
       if (payload.event === "FINISH_ONLY_WABA") {
         setConnecting(false);
-        setError("Select and verify a WhatsApp phone number in Meta to finish connecting.");
+        setError(
+          "Select and verify a WhatsApp phone number in Meta to finish connecting.",
+        );
         return;
       }
-      if (["FINISH", "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", "FINISH_GRANT_ONLY_API_ACCESS"].includes(String(payload.event))) {
+      if (
+        [
+          "FINISH",
+          "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING",
+          "FINISH_GRANT_ONLY_API_ACCESS",
+        ].includes(String(payload.event))
+      ) {
         const phone = data?.phone_number_id;
-        const waba = data?.waba_id ?? (Array.isArray(data?.waba_ids) ? data.waba_ids[0] : undefined);
+        const waba =
+          data?.waba_id ??
+          (Array.isArray(data?.waba_ids) ? data.waba_ids[0] : undefined);
         if (typeof phone !== "string" || typeof waba !== "string") {
           setConnecting(false);
-          setError("Meta finished signup without returning the phone and WhatsApp account IDs. Check the Embedded Signup configuration.");
+          setError(
+            "Meta finished signup without returning the phone and WhatsApp account IDs. Check the Embedded Signup configuration.",
+          );
           return;
         }
         attempt.current.assets = { phone_number_id: phone, waba_id: waba };
-        attempt.current.flowType = payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
-          ? "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" : "FINISH";
+        attempt.current.flowType =
+          payload.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
+            ? "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"
+            : "FINISH";
         void finishSignup();
       }
     };
@@ -209,38 +314,92 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
     };
   }, [finishSignup, signupConfig]);
 
-  async function connectWithMeta() {
-    if (!signupConfig?.ready || !signupConfig.config_id || !window.FB) {
-      setError("Meta Embedded Signup is not configured yet. Set WHATSAPP_CONFIG_ID, WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN in the backend.");
+  async function connectWhatsApp() {
+    if (!signupConfig?.ready) {
+      setError(
+        signupConfig?.mode === "single"
+          ? "The business-owned WhatsApp Cloud API settings are missing from the backend."
+          : "Meta Embedded Signup is not configured yet. Set WHATSAPP_CONFIG_ID, WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN in the backend.",
+      );
+      return;
+    }
+    if (
+      signupConfig.mode === "embedded_signup" &&
+      !/^\+[1-9]\d{7,14}$/.test(businessPhoneNumber.trim())
+    ) {
+      setError(
+        "Enter the WhatsApp number with its country code, for example +94771234567.",
+      );
       return;
     }
     setConnecting(true);
     setError("");
     setNotice("");
+
+    if (signupConfig.mode === "single") {
+      try {
+        await api("whatsapp-booking/connect", {
+          method: "POST",
+          tenant: tenant.slug,
+          body: {},
+        });
+        setNotice(
+          "Your business-owned WhatsApp Cloud API number is connected. Review booking hours, then enable bookings.",
+        );
+        await load();
+      } catch (err) {
+        setError(message(err));
+      } finally {
+        setConnecting(false);
+      }
+      return;
+    }
+
+    if (!signupConfig.config_id || !window.FB) {
+      setConnecting(false);
+      setError("Meta sign-in is not ready. Refresh the page and try again.");
+      return;
+    }
+
     try {
-      const response = await api<{ data: { signup_session: string } }>("whatsapp-booking/signup-session", {
-        method: "POST",
-        tenant: tenant.slug,
-      });
-      attempt.current = { session: response.data.signup_session, code: "", assets: null, flowType: "", submitted: false };
-      window.FB.login((result) => {
-        const code = result.authResponse?.code;
-        if (!code) {
-          setConnecting(false);
-          return;
-        }
-        attempt.current.code = code;
-        void finishSignup();
-      }, {
-        config_id: signupConfig.config_id,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: {
-          setup: {},
-          sessionInfoVersion: "3",
-          ...(accountType === "business_app_coexistence" ? { featureType: "whatsapp_business_app_onboarding" } : {}),
+      const response = await api<{ data: { signup_session: string } }>(
+        "whatsapp-booking/signup-session",
+        {
+          method: "POST",
+          tenant: tenant.slug,
         },
-      });
+      );
+      attempt.current = {
+        session: response.data.signup_session,
+        code: "",
+        assets: null,
+        expectedPhoneNumber: businessPhoneNumber.trim(),
+        flowType: "",
+        submitted: false,
+      };
+      window.FB.login(
+        (result) => {
+          const code = result.authResponse?.code;
+          if (!code) {
+            setConnecting(false);
+            return;
+          }
+          attempt.current.code = code;
+          void finishSignup();
+        },
+        {
+          config_id: signupConfig.config_id,
+          response_type: "code",
+          override_default_response_type: true,
+          extras: {
+            setup: {},
+            sessionInfoVersion: "3",
+            ...(accountType === "business_app_coexistence"
+              ? { featureType: "whatsapp_business_app_onboarding" }
+              : {}),
+          },
+        },
+      );
     } catch (err) {
       setConnecting(false);
       setError(message(err));
@@ -276,8 +435,13 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
     setDisconnecting(true);
     setError("");
     try {
-      await api("whatsapp-booking/disconnect", { method: "POST", tenant: tenant.slug });
-      setNotice("WhatsApp was disconnected from this salon. Meta account access may need to be removed separately in Meta Business settings.");
+      await api("whatsapp-booking/disconnect", {
+        method: "POST",
+        tenant: tenant.slug,
+      });
+      setNotice(
+        "WhatsApp was disconnected from this salon. Meta account access may need to be removed separately in Meta Business settings.",
+      );
       await load();
     } catch (err) {
       setError(message(err));
@@ -293,21 +457,29 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      setError("Copy is unavailable in this browser. Select and copy the webhook URL instead.");
+      setError(
+        "Copy is unavailable in this browser. Select and copy the webhook URL instead.",
+      );
     }
   }
 
-  if (loading) return <section className="panel loading-line">{t.common.loading}</section>;
-  const connected = settings?.connection_status === "connected" && settings.configured;
+  if (loading)
+    return <section className="panel loading-line">{t.common.loading}</section>;
+  const connected =
+    settings?.connection_status === "connected" && settings.configured;
 
   return (
     <section className="panel whatsapp-booking-panel">
       <div className="whatsapp-booking-heading">
-        <span className="whatsapp-booking-icon"><MessageCircle size={22} /></span>
+        <span className="whatsapp-booking-icon">
+          <MessageCircle size={22} />
+        </span>
         <div>
           <div className="whatsapp-booking-status">
             <span className={`status ${connected ? "completed" : "cancelled"}`}>
-              {connected ? t.whatsappBooking.connected : t.whatsappBooking.disconnected}
+              {connected
+                ? t.whatsappBooking.connected
+                : t.whatsappBooking.disconnected}
             </span>
           </div>
           <h2>{t.whatsappBooking.title}</h2>
@@ -315,55 +487,218 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
         </div>
       </div>
 
-      {error && <p className="error-box inset" role="alert"><AlertCircle size={16} />{error}</p>}
-      {notice && <p className="connection-notice" role="status"><Check size={16} />{notice}</p>}
+      {error && (
+        <p className="error-box inset" role="alert">
+          <AlertCircle size={16} />
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="connection-notice" role="status">
+          <Check size={16} />
+          {notice}
+        </p>
+      )}
 
       {!connected && (
         <div className="whatsapp-connect-card">
-          <label>
-            WhatsApp account type
-            <select value={accountType} onChange={(event) => setAccountType(event.target.value as typeof accountType)}>
-              <option value="cloud_api">New or existing Cloud API number</option>
-              <option value="business_app_coexistence">Existing WhatsApp Business app (Coexistence)</option>
-            </select>
-          </label>
-          {accountType === "business_app_coexistence" && (
-            <p className="field-hint">This keeps the number in the WhatsApp Business app when Meta approves it. Personal WhatsApp numbers must first move to a supported Business Platform setup.</p>
+          {signupConfig?.mode === "single" ? (
+            <p className="field-hint">
+              This workspace uses one WhatsApp Cloud API number owned by your
+              business. The access token stays on the Laravel server.
+              {!signupConfig.ready && (
+                <>
+                  {signupConfig.single_tenant_configured &&
+                  !signupConfig.single_tenant_assigned
+                    ? " This number is assigned to a different salon workspace. Select that workspace to connect it."
+                    : " Configure WHATSAPP_APP_SECRET, WHATSAPP_WEBHOOK_VERIFY_TOKEN, WHATSAPP_WABA_ID, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, and WHATSAPP_SINGLE_TENANT_SLUG on the backend."}
+                </>
+              )}
+            </p>
+          ) : (
+            <>
+              <p className="field-hint">
+                Connect your salon's WhatsApp Business account with Meta. In the
+                secure Meta flow, select or register the number and verify that
+                you own it.
+              </p>
+              <label>
+                Your new WhatsApp Business number (include country code)
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={businessPhoneNumber}
+                  onChange={(event) =>
+                    setBusinessPhoneNumber(event.target.value)
+                  }
+                  placeholder="+94771234567"
+                  aria-describedby="whatsapp-number-help"
+                  required
+                />
+                <span id="whatsapp-number-help" className="field-hint">
+                  Enter or select this same number during Meta signup.
+                </span>
+              </label>
+              <label>
+                WhatsApp account type
+                <select
+                  value={accountType}
+                  onChange={(event) =>
+                    setAccountType(event.target.value as typeof accountType)
+                  }
+                >
+                  <option value="cloud_api">
+                    New or existing Cloud API number
+                  </option>
+                  <option value="business_app_coexistence">
+                    Existing WhatsApp Business app (Coexistence)
+                  </option>
+                </select>
+              </label>
+              {accountType === "business_app_coexistence" && (
+                <p className="field-hint">
+                  This keeps the number in the WhatsApp Business app when Meta
+                  approves it. Personal WhatsApp numbers must first move to a
+                  supported Business Platform setup.
+                </p>
+              )}
+              {accountType === "cloud_api" && (
+                <label>
+                  Optional new-number security PIN (6 digits)
+                  <input
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    value={registrationPin}
+                    onChange={(event) =>
+                      setRegistrationPin(
+                        event.target.value.replace(/\D/g, "").slice(0, 6),
+                      )
+                    }
+                    placeholder="Used only if Meta requires number registration"
+                  />
+                </label>
+              )}
+            </>
           )}
-          {accountType === "cloud_api" && (
-            <label>
-              Optional new-number security PIN (6 digits)
-              <input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={registrationPin} onChange={(event) => setRegistrationPin(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="Used only if Meta requires number registration" />
-            </label>
+          {!signupConfig?.ready && signupConfig?.mode !== "single" && (
+            <p className="error-box inset" role="status">
+              <AlertCircle size={16} />
+              Meta onboarding needs the backend WHATSAPP_CONFIG_ID,
+              WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN settings.
+            </p>
           )}
-          {!signupConfig?.ready && (
-            <p className="error-box inset" role="status"><AlertCircle size={16} />Meta onboarding needs the backend WHATSAPP_CONFIG_ID, WHATSAPP_APP_SECRET and WHATSAPP_WEBHOOK_VERIFY_TOKEN settings.</p>
-          )}
-          <button className="button primary" type="button" onClick={() => void connectWithMeta()} disabled={!sdkReady || !signupConfig?.ready || connecting}>
+          <button
+            className="button primary"
+            type="button"
+            onClick={() => void connectWhatsApp()}
+            disabled={
+              !signupConfig?.ready ||
+              (signupConfig.mode !== "single" && !sdkReady) ||
+              connecting
+            }
+          >
             <MessageCircle size={16} />
-            {connecting ? "Waiting for Meta…" : "Connect with Meta"}
+            {connecting
+              ? signupConfig?.mode === "single"
+                ? "Connecting…"
+                : "Waiting for Meta…"
+              : signupConfig?.mode === "single"
+                ? "Connect configured number"
+                : "Connect with Meta"}
           </button>
-          {signupConfig?.ready && !sdkReady && <span className="field-hint">Loading secure Meta sign-in…</span>}
+          {signupConfig?.ready &&
+            signupConfig.mode === "embedded_signup" &&
+            !sdkReady && (
+              <span className="field-hint">Loading secure Meta sign-in…</span>
+            )}
         </div>
       )}
 
       {connected && settings && (
         <>
           <div className="whatsapp-connection-details">
-            <div><span>WhatsApp number</span><strong>{settings.phone_number || "Connected number"}</strong></div>
-            <div><span>Connection type</span><strong>{settings.connection_type === "business_app_coexistence" ? "Business app + Cloud API" : "WhatsApp Cloud API"}</strong></div>
-            <div><span>Webhook subscription</span><strong>{settings.webhook_subscribed ? "Subscribed" : "Not confirmed"}</strong></div>
-            <div><span>Last webhook received</span><strong>{settings.last_webhook_received_at ? new Date(settings.last_webhook_received_at).toLocaleString() : "No message received yet"}</strong></div>
-            <div><span>Access token expiry</span><strong>{settings.token_expires_at ? new Date(settings.token_expires_at).toLocaleString() : "No expiry returned by Meta"}</strong></div>
+            <div>
+              <span>WhatsApp number</span>
+              <strong>{settings.phone_number || "Connected number"}</strong>
+            </div>
+            <div>
+              <span>Connection type</span>
+              <strong>
+                {settings.connection_type === "business_app_coexistence"
+                  ? "Business app + Cloud API"
+                  : "WhatsApp Cloud API"}
+              </strong>
+            </div>
+            <div>
+              <span>Webhook subscription</span>
+              <strong>
+                {settings.webhook_subscribed ? "Subscribed" : "Not confirmed"}
+              </strong>
+            </div>
+            <div>
+              <span>Last webhook received</span>
+              <strong>
+                {settings.last_webhook_received_at
+                  ? new Date(settings.last_webhook_received_at).toLocaleString()
+                  : "No message received yet"}
+              </strong>
+            </div>
+            <div>
+              <span>Access token expiry</span>
+              <strong>
+                {settings.token_expires_at
+                  ? new Date(settings.token_expires_at).toLocaleString()
+                  : "No expiry returned by Meta"}
+              </strong>
+            </div>
           </div>
-          <form className="whatsapp-booking-form" onSubmit={(event) => void saveSettings(event)}>
+          <form
+            className="whatsapp-booking-form"
+            onSubmit={(event) => void saveSettings(event)}
+          >
             <div className="form-grid">
-              <label>{t.whatsappBooking.duration}<input type="number" min={15} max={240} step={15} value={duration} onChange={(event) => setDuration(Number(event.target.value))} required /></label>
-              <label>{t.whatsappBooking.openingTime}<input type="time" value={openingTime} onChange={(event) => setOpeningTime(event.target.value)} required /></label>
-              <label>{t.whatsappBooking.closingTime}<input type="time" value={closingTime} onChange={(event) => setClosingTime(event.target.value)} required /></label>
+              <label>
+                {t.whatsappBooking.duration}
+                <input
+                  type="number"
+                  min={15}
+                  max={240}
+                  step={15}
+                  value={duration}
+                  onChange={(event) => setDuration(Number(event.target.value))}
+                  required
+                />
+              </label>
+              <label>
+                {t.whatsappBooking.openingTime}
+                <input
+                  type="time"
+                  value={openingTime}
+                  onChange={(event) => setOpeningTime(event.target.value)}
+                  required
+                />
+              </label>
+              <label>
+                {t.whatsappBooking.closingTime}
+                <input
+                  type="time"
+                  value={closingTime}
+                  onChange={(event) => setClosingTime(event.target.value)}
+                  required
+                />
+              </label>
             </div>
             <label className="checkbox-label whatsapp-enabled-toggle">
-                <input type="checkbox" checked={enabled} disabled={!settings.webhook_ready || !settings.webhook_subscribed} onChange={(event) => setEnabled(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={enabled}
+                disabled={
+                  !settings.webhook_ready || !settings.webhook_subscribed
+                }
+                onChange={(event) => setEnabled(event.target.checked)}
+              />
               {t.whatsappBooking.enabled}
             </label>
             <div className="whatsapp-webhook-card">
@@ -372,17 +707,42 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                 <p>{t.whatsappBooking.webhookHelp}</p>
                 <code>{settings.webhook_url}</code>
               </div>
-              <button type="button" className="button secondary small-button" onClick={() => void copyWebhookUrl()}>
-                {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? t.whatsappBooking.copied : t.whatsappBooking.copy}
+              <button
+                type="button"
+                className="button secondary small-button"
+                onClick={() => void copyWebhookUrl()}
+              >
+                {copied ? <Check size={15} /> : <Copy size={15} />}
+                {copied ? t.whatsappBooking.copied : t.whatsappBooking.copy}
               </button>
-              <p className={`webhook-readiness ${settings.webhook_ready && settings.webhook_subscribed ? "ready" : "needs-config"}`} role="status">
-                {settings.webhook_ready && settings.webhook_subscribed ? <Check size={15} /> : <AlertCircle size={15} />}
-                {settings.webhook_ready ? "Webhook signature and account subscription are configured." : "Backend webhook settings still need configuration."}
+              <p
+                className={`webhook-readiness ${settings.webhook_ready && settings.webhook_subscribed ? "ready" : "needs-config"}`}
+                role="status"
+              >
+                {settings.webhook_ready && settings.webhook_subscribed ? (
+                  <Check size={15} />
+                ) : (
+                  <AlertCircle size={15} />
+                )}
+                {settings.webhook_ready
+                  ? "Webhook signature and account subscription are configured."
+                  : "Backend webhook settings still need configuration."}
               </p>
             </div>
             <div className="whatsapp-booking-actions">
-              <button className="button primary" disabled={saving}><Save size={16} />{saving ? t.common.loading : t.whatsappBooking.save}</button>
-              <button className="button secondary" type="button" onClick={() => void disconnect()} disabled={disconnecting}><Unplug size={16} />{disconnecting ? t.common.loading : "Disconnect"}</button>
+              <button className="button primary" disabled={saving}>
+                <Save size={16} />
+                {saving ? t.common.loading : t.whatsappBooking.save}
+              </button>
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => void disconnect()}
+                disabled={disconnecting}
+              >
+                <Unplug size={16} />
+                {disconnecting ? t.common.loading : "Disconnect"}
+              </button>
             </div>
           </form>
         </>

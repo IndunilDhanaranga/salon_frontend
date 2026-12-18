@@ -22,9 +22,21 @@ import { useTranslation } from "@/lib/i18n";
 
 type Settings = {
   configured: boolean;
+  mode?: "shared" | "single" | "embedded_signup";
   connection_status: string;
   connection_type: string | null;
   phone_number: string | null;
+  shop_code: string | null;
+  shared_whatsapp_number: string | null;
+  click_to_chat_url: string | null;
+  customer_history: Array<{
+    customer_wa_id: string;
+    action: "selected" | "switched";
+    shop_code: string;
+    created_at: string;
+    from_salon: string | null;
+    to_salon: string | null;
+  }>;
   enabled: boolean;
   appointment_duration_minutes: number;
   opening_time: string;
@@ -37,7 +49,7 @@ type Settings = {
 };
 
 type SignupConfig = {
-  mode: "single" | "embedded_signup";
+  mode: "shared" | "single" | "embedded_signup";
   app_id: string | null;
   config_id: string | null;
   graph_api_version: string;
@@ -440,7 +452,9 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
         tenant: tenant.slug,
       });
       setNotice(
-        "WhatsApp was disconnected from this salon. Meta account access may need to be removed separately in Meta Business settings.",
+        signupConfig?.mode === "shared"
+          ? "WhatsApp bookings are paused for this salon. Your Shop Code and link are unchanged."
+          : "WhatsApp was disconnected from this salon. Meta account access may need to be removed separately in Meta Business settings.",
       );
       await load();
     } catch (err) {
@@ -462,6 +476,22 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
       );
     }
   }
+
+  async function copyShareValue(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(`${label} copied.`);
+    } catch {
+      setError(
+        `Copy is unavailable in this browser. Select and copy the ${label.toLowerCase()} instead.`,
+      );
+    }
+  }
+
+  const qrImageUrl = (format: "svg" | "png") =>
+    settings?.click_to_chat_url
+      ? `https://api.qrserver.com/v1/create-qr-code/?size=320x320&format=${format}&data=${encodeURIComponent(settings.click_to_chat_url)}`
+      : "";
 
   if (loading)
     return <section className="panel loading-line">{t.common.loading}</section>;
@@ -500,7 +530,17 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
         </p>
       )}
 
-      {!connected && (
+      {!connected && signupConfig?.mode === "shared" && (
+        <div className="whatsapp-connect-card">
+          <p className="field-hint">
+            Shared WhatsApp bookings are not configured yet. Ask the platform
+            administrator to configure the shared number, Cloud API token, and
+            webhook in the Laravel server environment.
+          </p>
+        </div>
+      )}
+
+      {!connected && signupConfig?.mode !== "shared" && (
         <div className="whatsapp-connect-card">
           {signupConfig?.mode === "single" ? (
             <p className="field-hint">
@@ -654,6 +694,80 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
               </strong>
             </div>
           </div>
+          {signupConfig?.mode === "shared" && settings.shop_code && (
+            <div className="whatsapp-shared-booking-card">
+              <div>
+                <h3>Your WhatsApp Shop Code</h3>
+                <p>
+                  Customers send this code to start booking with your salon.
+                </p>
+                <strong className="whatsapp-shop-code">
+                  {settings.shop_code}
+                </strong>
+                {settings.click_to_chat_url && (
+                  <>
+                    <label>
+                      Click-to-chat link
+                      <input readOnly value={settings.click_to_chat_url} />
+                    </label>
+                    <div className="whatsapp-booking-actions">
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() =>
+                          void copyShareValue(settings.shop_code!, "Shop Code")
+                        }
+                      >
+                        <Copy size={15} /> Copy Shop Code
+                      </button>
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() =>
+                          void copyShareValue(
+                            settings.click_to_chat_url!,
+                            "booking link",
+                          )
+                        }
+                      >
+                        <Copy size={15} /> Copy Link
+                      </button>
+                    </div>
+                    <div className="whatsapp-qr-downloads">
+                      <img
+                        src={qrImageUrl("svg")}
+                        alt={`QR code for ${settings.shop_code} WhatsApp bookings`}
+                        width={180}
+                        height={180}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div>
+                        <a
+                          className="button secondary small-button"
+                          href={qrImageUrl("svg")}
+                          download={`${settings.shop_code}-whatsapp.svg`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Download SVG QR
+                        </a>
+                        <a
+                          className="button secondary small-button"
+                          href={qrImageUrl("png")}
+                          download={`${settings.shop_code}-whatsapp.png`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Download PNG QR
+                        </a>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
           <form
             className="whatsapp-booking-form"
             onSubmit={(event) => void saveSettings(event)}
@@ -695,7 +809,9 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                 type="checkbox"
                 checked={enabled}
                 disabled={
-                  !settings.webhook_ready || !settings.webhook_subscribed
+                  !settings.webhook_ready ||
+                  (signupConfig?.mode !== "shared" &&
+                    !settings.webhook_subscribed)
                 }
                 onChange={(event) => setEnabled(event.target.checked)}
               />
@@ -724,9 +840,11 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                 ) : (
                   <AlertCircle size={15} />
                 )}
-                {settings.webhook_ready
+                {settings.webhook_ready && settings.webhook_subscribed
                   ? "Webhook signature and account subscription are configured."
-                  : "Backend webhook settings still need configuration."}
+                  : settings.webhook_ready && signupConfig?.mode === "shared"
+                    ? "Ready. Saving the enabled setting will subscribe the shared WhatsApp account."
+                    : "Backend webhook settings still need configuration."}
               </p>
             </div>
             <div className="whatsapp-booking-actions">
@@ -741,10 +859,51 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                 disabled={disconnecting}
               >
                 <Unplug size={16} />
-                {disconnecting ? t.common.loading : "Disconnect"}
+                {disconnecting
+                  ? t.common.loading
+                  : signupConfig?.mode === "shared"
+                    ? "Pause bookings"
+                    : "Disconnect"}
               </button>
             </div>
           </form>
+          {signupConfig?.mode === "shared" && (
+            <div className="whatsapp-customer-history">
+              <h3>Recent customer salon selections</h3>
+              {settings.customer_history.length ? (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Customer WhatsApp ID</th>
+                        <th>Action</th>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>When</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {settings.customer_history.map((item, index) => (
+                        <tr
+                          key={`${item.customer_wa_id}-${item.created_at}-${index}`}
+                        >
+                          <td>{item.customer_wa_id}</td>
+                          <td>{item.action}</td>
+                          <td>{item.from_salon || "—"}</td>
+                          <td>{item.to_salon || item.shop_code}</td>
+                          <td>{new Date(item.created_at).toLocaleString()}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="field-hint">
+                  No customer Shop Code selections yet.
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
     </section>

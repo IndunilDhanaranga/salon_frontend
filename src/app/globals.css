@@ -1498,7 +1498,9 @@ dd {
   transform: translateY(-50%);
 }
 @keyframes name-suggestion-spin {
-  to { transform: translateY(-50%) rotate(360deg); }
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
 }
 .whatsapp-booking-panel {
   padding: clamp(20px, 4vw, 34px);
@@ -1570,8 +1572,65 @@ dd {
   color: var(--ink);
   font: inherit;
 }
+.whatsapp-connect-card input,
+.whatsapp-shared-booking-card input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font: inherit;
+}
 .whatsapp-connect-card .field-hint {
   max-width: 580px;
+}
+.whatsapp-shared-booking-card,
+.whatsapp-customer-history {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 22px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-subtle, #f5f3ef);
+}
+.whatsapp-shared-booking-card h3,
+.whatsapp-customer-history h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.whatsapp-shop-code {
+  display: inline-block;
+  width: fit-content;
+  padding: 10px 14px;
+  border: 1px dashed var(--line-strong, #b8ad9c);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+.whatsapp-shared-booking-card > div {
+  display: grid;
+  gap: 12px;
+}
+.whatsapp-qr-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.whatsapp-qr-downloads img {
+  width: 180px;
+  height: 180px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.whatsapp-qr-downloads > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .whatsapp-connection-details {
   display: grid;

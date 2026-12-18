@@ -232,6 +232,11 @@ export default function PrivacyPolicyPage() {
               settings. You may also contact us using the details in section 11.
               We may need to verify your identity before acting on a request.
             </p>
+            <p>
+              Follow our{" "}
+              <Link href="/data-deletion">data deletion instructions</Link>
+              to submit a deletion request.
+            </p>
           </section>
 
           <section id="cookies">
@@ -308,6 +313,7 @@ export default function PrivacyPolicyPage() {
           </span>
         </Link>
         <Link href="/terms">Terms of Service</Link>
+        <Link href="/data-deletion">Data Deletion</Link>
         <span>Privacy matters in every appointment.</span>
         <Link href="/login">
           Return to sign in <span aria-hidden="true">↗</span>

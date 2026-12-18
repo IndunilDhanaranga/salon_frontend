@@ -326,6 +326,10 @@ export function AuthScreen({
           <p className="auth-note">
             Local starter · Demo data is created by the backend seeder.
           </p>
+          <p className="auth-note">
+            Read our <a href="/terms">Terms of Service</a> and{" "}
+            <a href="/privacy-policy">Privacy Policy</a>.
+          </p>
         </div>
       </section>
     </main>

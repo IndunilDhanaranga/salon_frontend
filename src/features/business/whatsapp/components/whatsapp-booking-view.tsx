@@ -817,7 +817,7 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
               />
               {t.whatsappBooking.enabled}
             </label>
-            <div className="whatsapp-webhook-card">
+            {/* <div className="whatsapp-webhook-card">
               <div>
                 <strong>{t.whatsappBooking.webhookUrl}</strong>
                 <p>{t.whatsappBooking.webhookHelp}</p>
@@ -846,7 +846,7 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                     ? "Ready. Saving the enabled setting will subscribe the shared WhatsApp account."
                     : "Backend webhook settings still need configuration."}
               </p>
-            </div>
+            </div> */}
             <div className="whatsapp-booking-actions">
               <button className="button primary" disabled={saving}>
                 <Save size={16} />
@@ -867,7 +867,7 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
               </button>
             </div>
           </form>
-          {signupConfig?.mode === "shared" && (
+          {/* {signupConfig?.mode === "shared" && (
             <div className="whatsapp-customer-history">
               <h3>Recent customer salon selections</h3>
               {settings.customer_history.length ? (
@@ -903,7 +903,7 @@ export function WhatsAppBookingView({ tenant }: { tenant: Tenant }) {
                 </p>
               )}
             </div>
-          )}
+          )} */}
         </>
       )}
     </section>
